@@ -22,7 +22,11 @@ vim.g.mapleader = " "
 
 -- On Windows, run :! and system() through Git Bash instead of cmd.exe.
 -- Resolve bash from the Git for Windows install: a bare "bash" can hit System32\bash.exe (the WSL launcher).
-local function git_bash()
+-- Returns nil outside Windows, where the default shell is already a POSIX shell.
+local function find_git_for_windows_bash()
+  if vim.fn.has("win32") == 0 then
+    return nil
+  end
   local git = vim.fn.exepath("git")
   if git == "" then
     return nil
@@ -41,22 +45,25 @@ local function git_bash()
   end
 end
 
-if vim.fn.has("win32") == 1 then
-  local bash = git_bash()
-  if bash then
-    vim.o.shell = bash
-    vim.o.shellcmdflag = "-c"
-    -- The Windows defaults wrap the command in literal quotes, which bash would treat as part of the command name.
-    vim.o.shellquote = ""
-    vim.o.shellxquote = ""
-    vim.o.shellpipe = "2>&1 | tee"
-    vim.o.shellredir = ">%s 2>&1"
-  end
+local bash = find_git_for_windows_bash()
+if bash then
+  vim.o.shell = bash
+  vim.o.shellcmdflag = "-c"
+  -- The Windows defaults wrap the command in literal quotes, which bash would treat as part of the command name.
+  vim.o.shellquote = ""
+  vim.o.shellxquote = ""
+  vim.o.shellpipe = "2>&1 | tee"
+  vim.o.shellredir = ">%s 2>&1"
 end
 
 -- sync register with system clipboard
 local yank_command = "clipboard --yank"
 local paste_command = "clipboard --put"
+-- On Windows `clipboard` is an extensionless bash script, which jobstart() cannot execute directly.
+if bash then
+  yank_command = { bash, "-c", yank_command }
+  paste_command = { bash, "-c", paste_command }
+end
 vim.g.clipboard = {
   name = "system_clipboard",
   copy = {
