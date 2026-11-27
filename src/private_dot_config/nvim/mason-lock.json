@@ -1,6 +1,6 @@
 {
   "bash-language-server": "5.8.1",
-  "biome": "2.6.5",
+  "biome": "2.6.8",
   "buf": "v1.75.0",
   "clang-format": "23.1.5",
   "cspell-lsp": "1.1.5",
@@ -15,7 +15,7 @@
   "lua-language-server": "3.19.2",
   "prettierd": "0.29.0",
   "pyright": "1.1.414",
-  "rust-analyzer": "2026-11-02",
+  "rust-analyzer": "2026-11-23",
   "shellcheck": "v0.11.0",
   "shfmt": "v3.14.1",
   "sqls": "v0.2.48",
