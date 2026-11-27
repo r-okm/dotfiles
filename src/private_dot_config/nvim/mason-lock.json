@@ -1,5 +1,6 @@
 {
   "bash-language-server": "5.8.1",
+  "bicep-lsp": "v0.49.2",
   "biome": "2.6.8",
   "buf": "v1.75.0",
   "clang-format": "23.1.5",

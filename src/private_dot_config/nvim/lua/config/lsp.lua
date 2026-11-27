@@ -1,5 +1,6 @@
 local _ENALBED_LANGUAGE_SERVERS = {
   "bashls",
+  "bicep",
   "biome",
   "buf_ls",
   "cspell_ls",

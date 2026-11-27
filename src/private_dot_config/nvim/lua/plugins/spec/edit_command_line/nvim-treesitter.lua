@@ -8,10 +8,13 @@ return {
   lazy = false,
   init = function()
     vim.treesitter.language.register("bash", { "sh", "zsh" })
+    vim.treesitter.language.register("bicep", { "bicep-params" })
     vim.api.nvim_create_autocmd("FileType", {
       group = vim.api.nvim_create_augroup("vim-treesitter-start", {}),
       pattern = {
         "bash",
+        "bicep",
+        "bicep-params",
         "css",
         "diff",
         "dockerfile",

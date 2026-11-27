@@ -1,4 +1,8 @@
 local M = {
+  ["bicep,bicep-params"] = {
+    format_language_server = "bicep",
+    enable_format_on_save = false,
+  },
   ["java"] = {
     format_language_server = "jdtls",
     enable_format_on_save = false,
