@@ -51,8 +51,9 @@ Options:
                       symlinks, initializing submodules or installing
                       dependencies.
       --no-install    With -b and -c, skip installing dependencies in a new
-                      worktree (also skipped when GIT_WORKTREE_NO_INSTALL is
-                      set to a non-empty value). Otherwise, with uv.lock and
+                      worktree, and with -r, in the main worktree (also
+                      skipped when GIT_WORKTREE_NO_INSTALL is set to a
+                      non-empty value). Otherwise, with uv.lock and
                       uv on PATH, runs `uv sync --locked`, and with
                       pnpm-lock.yaml and pnpm on PATH, runs
                       `pnpm install --frozen-lockfile`. A failure only prints
@@ -68,7 +69,12 @@ Options:
   -r, --remove        Remove a worktree. The branch is kept. Refuses when the
                       worktree has uncommitted changes, untracked files, or a
                       detached HEAD with commits on no branch, unless -f is
-                      given.
+                      given. After removing, fetches with --prune in the main
+                      worktree and, when it is on a detached HEAD with no
+                      changes to tracked files, no operation in progress and
+                      origin/HEAD ahead of it, moves it to origin/HEAD. When
+                      that changes a lock file, installs dependencies there as
+                      in a new worktree. Otherwise it prints why it skipped.
   -f, --force         With -r, skip the checks above
   -h, --help          Display this help message
 
@@ -223,7 +229,9 @@ def check_removable(worktree_dir):
             fail("Create a branch for them, or pass -f/--force to remove anyway")
 
 
-def remove_worktree(worktree_name, force):
+def remove_worktree(worktree_name, force, install=True):
+    """Remove the worktree, then update the main worktree. Return False when the
+    update printed a warning."""
     worktree_dir = resolve_worktree_dir(worktree_name)
     if not force:
         check_removable(worktree_dir)
@@ -242,6 +250,71 @@ def remove_worktree(worktree_name, force):
     status = git_to_stderr("worktree", "remove", *remove_args, worktree_dir)
     if status != 0:
         raise Fail(status)
+    return update_main_worktree(install)
+
+
+def operation_in_progress(root):
+    """Return the name of a rebase, merge or similar in progress in root, or None."""
+    markers = {
+        "rebase-merge": "rebase",
+        "rebase-apply": "rebase or am",
+        "MERGE_HEAD": "merge",
+        "CHERRY_PICK_HEAD": "cherry-pick",
+        "REVERT_HEAD": "revert",
+        "BISECT_LOG": "bisect",
+    }
+    for marker, name in markers.items():
+        path = git("-C", root, "rev-parse", "--git-path", marker, check=False).strip()
+        if path and os.path.exists(os.path.join(root, path)):
+            return name
+    return None
+
+
+def update_main_worktree(install=True):
+    """Fetch in the main worktree and fast-forward its detached HEAD to
+    origin/HEAD. Return False when this printed a warning."""
+    root = get_repo_root()
+    log(f"Updating the main worktree: {root}")
+    if git_to_stderr("-C", root, "fetch", "--prune") != 0:
+        log("Warning: git fetch failed; the main worktree was not updated")
+        return False
+
+    def skip(reason):
+        log(f"Warning: the main worktree was not moved to origin/HEAD: {reason}")
+        return False
+
+    if subprocess.run(
+        ["git", "-C", root, "symbolic-ref", "-q", "HEAD"], stdout=subprocess.DEVNULL
+    ).returncode == 0:
+        return skip("it has a branch checked out")
+    if git("-C", root, "status", "--porcelain", "--untracked-files=no", check=False):
+        return skip("it has changes to tracked files")
+    operation = operation_in_progress(root)
+    if operation:
+        return skip(f"a {operation} is in progress")
+    target = git(
+        "-C", root, "rev-parse", "--verify", "-q", "origin/HEAD^{commit}", check=False
+    ).strip()
+    if not target:
+        return skip("origin/HEAD is not set (git remote set-head origin -a)")
+    head = git("-C", root, "rev-parse", "HEAD", check=False).strip()
+    if head == target:
+        log("The main worktree is already at origin/HEAD")
+        return True
+    if subprocess.run(
+        ["git", "-C", root, "merge-base", "--is-ancestor", head, target]
+    ).returncode != 0:
+        return skip("origin/HEAD is not ahead of its HEAD")
+
+    lock_files = [lock for lock, _ in INSTALL_COMMANDS]
+    changed = git(
+        "-C", root, "diff", "--name-only", head, target, "--", *lock_files, check=False
+    ).split()
+    if git_to_stderr("-C", root, "switch", "--detach", target) != 0:
+        return skip("git switch failed")
+    if changed and install:
+        return install_dependencies(root, changed)
+    return True
 
 
 def create_symlinks(worktree_dir):
@@ -284,17 +357,22 @@ def init_submodules(worktree_dir):
         log("Warning: submodule update failed")
 
 
-def install_dependencies(worktree_dir):
-    """Run INSTALL_COMMANDS in the worktree, with their output on stderr."""
+def install_dependencies(worktree_dir, lock_files=None):
+    """Run INSTALL_COMMANDS in the worktree, with their output on stderr; with
+    lock_files, only those for them. Return False when this printed a warning."""
     if os.environ.get(NO_INSTALL_ENV):
-        return
+        return True
+    ok = True
     for lock_file, (command, *args) in INSTALL_COMMANDS:
+        if lock_files is not None and lock_file not in lock_files:
+            continue
         if not os.path.isfile(os.path.join(worktree_dir, lock_file)):
             continue
         # The full path, so that pnpm.cmd is found on Windows
         executable = shutil.which(command)
         if executable is None:
             log(f"Warning: {lock_file} found but {command} is not on PATH; skipped")
+            ok = False
             continue
         log(f"Installing dependencies: {' '.join((command, *args))}")
         sys.stdout.flush()
@@ -306,9 +384,12 @@ def install_dependencies(worktree_dir):
             ).returncode
         except OSError as e:
             log(f"Warning: {command} failed: {e}")
+            ok = False
             continue
         if status != 0:
             log(f"Warning: {command} exited with status {status}")
+            ok = False
+    return ok
 
 
 def create_worktree(branch, start_point=None, install=True):
@@ -380,8 +461,8 @@ def create_new_branch(suffix, install=True):
 def check_install_option(mode, install):
     """Return whether to install dependencies for mode, given --install (True),
     --no-install (False) or neither (None)."""
-    if install is False and mode not in ("branch", "create"):
-        fail("Error: --no-install only applies to -b and -c")
+    if install is False and mode not in ("branch", "create", "remove"):
+        fail("Error: --no-install only applies to -b, -c and -r")
     if install is True and mode != "pr":
         fail("Error: --install only applies to -p")
     return install if install is not None else mode != "pr"
@@ -453,7 +534,7 @@ def run(argv):
     elif mode == "resolve":
         print(resolve_worktree_dir(target))
     elif mode == "remove":
-        remove_worktree(target, force)
+        remove_worktree(target, force, install)
     elif mode == "root":
         print(get_repo_root())
 

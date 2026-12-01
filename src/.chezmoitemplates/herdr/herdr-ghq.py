@@ -291,10 +291,13 @@ def remove(path, repo):
     os.chdir(repo)
     name = os.path.basename(path)
     try:
-        remove_worktree(name, force=False)
-        return
+        updated = remove_worktree(name, force=False)
     except core.Fail:
-        pass
+        updated = None
+    if updated is not None:
+        if not updated:
+            wait("The worktree was removed, but updating the repository printed a warning.")
+        return
     try:
         answer = input("Remove anyway, discarding them? [y/N] ")
     except (EOFError, KeyboardInterrupt):
@@ -302,9 +305,12 @@ def remove(path, repo):
     if answer.strip().lower() != "y":
         return
     try:
-        remove_worktree(name, force=True)
+        updated = remove_worktree(name, force=True)
     except core.Fail:
         wait("Removing the worktree failed.")
+        return
+    if not updated:
+        wait("The worktree was removed, but updating the repository printed a warning.")
 
 
 def main():

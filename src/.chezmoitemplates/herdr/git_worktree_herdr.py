@@ -43,8 +43,9 @@ Options:
                       fetching, creating symlinks, initializing submodules
                       or installing dependencies.
       --no-install    With -b and -c, skip installing dependencies in a new
-                      worktree (also skipped when GIT_WORKTREE_NO_INSTALL is
-                      set to a non-empty value). Otherwise, with uv.lock and
+                      worktree, and with -r, in the main worktree (also
+                      skipped when GIT_WORKTREE_NO_INSTALL is set to a
+                      non-empty value). Otherwise, with uv.lock and
                       uv on PATH, runs `uv sync --locked`, and with
                       pnpm-lock.yaml and pnpm on PATH, runs
                       `pnpm install --frozen-lockfile`, before printing the
@@ -62,7 +63,14 @@ Options:
                       untracked files, or a detached HEAD with commits on no
                       branch, unless -f is given. Always refuses when the
                       worktree's workspace is the one this runs in: run it
-                      from the repository's workspace instead.
+                      from the repository's workspace instead. After
+                      removing, fetches with --prune in the main worktree
+                      and, when it is on a detached HEAD with no changes to
+                      tracked files, no operation in progress and
+                      origin/HEAD ahead of it, moves it to origin/HEAD. When
+                      that changes a lock file, installs dependencies there
+                      as in a new worktree. Otherwise it prints why it
+                      skipped.
   -f, --force         With -r, skip the checks on the worktree's contents
   -h, --help          Display this help message
 
@@ -207,8 +215,10 @@ def open_workspace(path, repo, focus):
     return None
 
 
-def remove_worktree(worktree_name, force):
-    """Remove a worktree of the repository at the current directory and close its workspace."""
+def remove_worktree(worktree_name, force, install=True):
+    """Remove a worktree of the repository at the current directory and close its
+    workspace, then update the main worktree. Return False when the update
+    printed a warning."""
     path = core.resolve_worktree_dir(worktree_name)
     workspace = workspaces_by_checkout().get(key(path))
     if workspace and workspace == os.environ.get("HERDR_WORKSPACE_ID"):
@@ -226,7 +236,7 @@ def remove_worktree(worktree_name, force):
             detail = proc and (proc.stderr or proc.stdout).strip()
             core.log(f"Warning: could not close workspace {workspace}{f': {detail}' if detail else ''}")
 
-    core.remove_worktree(worktree_name, force)
+    return core.remove_worktree(worktree_name, force, install)
 
 
 def list_rows():
@@ -289,7 +299,7 @@ def run(argv):
             print("\t".join(row))
         return
     if mode == "remove":
-        remove_worktree(target, force)
+        remove_worktree(target, force, install)
         return
 
     if mode == "branch":
