@@ -17,6 +17,9 @@ main() {
 
   cd "$HOME"
   pnpm add -g "${packages[@]}"
+
+  # .profile puts only existing directories on PATH, so create it before the first `npm install -g`
+  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/npm/bin"
 }
 
 main
