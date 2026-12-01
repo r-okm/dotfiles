@@ -52,7 +52,7 @@ Options:
                       symlinks, initializing submodules or installing
                       dependencies.
       --no-install    With -b and -c, skip installing dependencies in a new
-                      worktree, and with -r, in the main worktree (also
+                      worktree, and with -r and -u, in the main worktree (also
                       skipped when GIT_WORKTREE_NO_INSTALL is set to a
                       non-empty value). Otherwise, with uv.lock and
                       uv on PATH, runs `uv sync --locked`, and with
@@ -78,7 +78,10 @@ Options:
                       moves it to origin/HEAD. When that changes a lock file,
                       installs dependencies there as in a new worktree.
                       Otherwise it prints why it skipped.
-  -f, --force         With -r, skip the checks above
+  -u, --update        Update the main worktree as -r does after removing,
+                      without removing anything. Exits with 1 when it prints a
+                      warning.
+  -f, --force         With -r, skip the checks on the worktree's contents
   -h, --help          Display this help message
 
 Worktree name: the branch name with '/' replaced by '-'
@@ -92,6 +95,7 @@ Examples:
   {PROG} -l
   {PROG} --resolve feature-new-feature
   {PROG} -r feature-new-feature
+  {PROG} -u
   {PROG} --root ~/src/github.com/owner/repo
 """
 
@@ -108,6 +112,8 @@ MODES = {
     "--root": "root",
     "-r": "remove",
     "--remove": "remove",
+    "-u": "update",
+    "--update": "update",
 }
 
 
@@ -517,8 +523,8 @@ def create_new_branch(suffix, install=True):
 def check_install_option(mode, install):
     """Return whether to install dependencies for mode, given --install (True),
     --no-install (False) or neither (None)."""
-    if install is False and mode not in ("branch", "create", "remove"):
-        fail("Error: --no-install only applies to -b, -c and -r")
+    if install is False and mode not in ("branch", "create", "remove", "update"):
+        fail("Error: --no-install only applies to -b, -c, -r and -u")
     if install is True and mode != "pr":
         fail("Error: --install only applies to -p")
     return install if install is not None else mode != "pr"
@@ -550,7 +556,7 @@ def run(argv):
             target = arg
 
     if mode is None:
-        log("Error: Please specify one of -b, -p, -c, -l, --resolve, --root or -r")
+        log("Error: Please specify one of -b, -p, -c, -l, --resolve, --root, -r or -u")
         log(HELP.rstrip("\n"))
         raise Fail()
 
@@ -559,7 +565,7 @@ def run(argv):
     install = check_install_option(mode, install)
 
     # -c, -l and --root may omit the target
-    if not target and mode not in ("create", "list", "root"):
+    if not target and mode not in ("create", "list", "root", "update"):
         log("Error: Please specify a branch name, PR number, worktree name or directory")
         log(HELP.rstrip("\n"))
         raise Fail()
@@ -593,6 +599,9 @@ def run(argv):
         remove_worktree(target, force, install)
     elif mode == "root":
         print(get_repo_root())
+    elif mode == "update":
+        if not update_main_worktree(install):
+            raise Fail()
 
 
 def main():

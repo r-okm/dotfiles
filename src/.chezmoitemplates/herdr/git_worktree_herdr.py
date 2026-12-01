@@ -43,7 +43,7 @@ Options:
                       fetching, creating symlinks, initializing submodules
                       or installing dependencies.
       --no-install    With -b and -c, skip installing dependencies in a new
-                      worktree, and with -r, in the main worktree (also
+                      worktree, and with -r and -u, in the main worktree (also
                       skipped when GIT_WORKTREE_NO_INSTALL is set to a
                       non-empty value). Otherwise, with uv.lock and
                       uv on PATH, runs `uv sync --locked`, and with
@@ -72,6 +72,9 @@ Options:
                       that changes a lock file, installs dependencies there
                       as in a new worktree. Otherwise it prints why it
                       skipped.
+  -u, --update        Update the main worktree as -r does after removing,
+                      without removing anything. Exits with 1 when it prints a
+                      warning.
   -f, --force         With -r, skip the checks on the worktree's contents
   -h, --help          Display this help message
 
@@ -88,6 +91,7 @@ Examples:
   {PROG} -l
   {PROG} -o feature-new-feature
   {PROG} -r feature-new-feature
+  {PROG} -u
 """
 
 MODES = {
@@ -103,6 +107,8 @@ MODES = {
     "--list": "list",
     "-r": "remove",
     "--remove": "remove",
+    "-u": "update",
+    "--update": "update",
 }
 
 
@@ -275,15 +281,15 @@ def run(argv):
             target = arg
 
     if mode is None:
-        core.log("Error: Please specify one of -b, -p, -c, -o, -l or -r")
+        core.log("Error: Please specify one of -b, -p, -c, -o, -l, -r or -u")
         core.log(HELP.rstrip("\n"))
         raise core.Fail()
     if force and mode != "remove":
         core.fail("Error: -f/--force only applies to -r/--remove")
-    if focus and mode in ("list", "remove"):
+    if focus and mode in ("list", "remove", "update"):
         core.fail("Error: --focus only applies to -b, -p, -c and -o")
     install = core.check_install_option(mode, install)
-    if not target and mode not in ("create", "list"):
+    if not target and mode not in ("create", "list", "update"):
         core.log("Error: Please specify a branch name, PR number or worktree name")
         core.log(HELP.rstrip("\n"))
         raise core.Fail()
@@ -301,6 +307,10 @@ def run(argv):
         return
     if mode == "remove":
         remove_worktree(target, force, install)
+        return
+    if mode == "update":
+        if not core.update_main_worktree(install):
+            raise core.Fail()
         return
 
     if mode == "branch":
