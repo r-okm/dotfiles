@@ -75,9 +75,10 @@ Options:
                       fetches with --prune in the main worktree and, when it
                       is on a detached HEAD with no changes to tracked files,
                       no operation in progress and origin/HEAD ahead of it,
-                      moves it to origin/HEAD. When that changes a lock file,
-                      installs dependencies there as in a new worktree.
-                      Otherwise it prints why it skipped.
+                      moves it to origin/HEAD and updates its submodules.
+                      When that changes a lock file, installs dependencies
+                      there as in a new worktree. Otherwise it prints why it
+                      skipped.
   -u, --update        Update the main worktree as -r does after removing,
                       without removing anything. Exits with 1 when it prints a
                       warning.
@@ -348,7 +349,9 @@ def update_main_worktree(install=True):
     if subprocess.run(
         ["git", "-C", root, "symbolic-ref", "-q", "HEAD"], stdout=subprocess.DEVNULL
     ).returncode == 0:
-        return skip("it has a branch checked out")
+        # Not a problem to report: repositories worked on in place keep their branch
+        log("The main worktree has a branch checked out; it was not moved")
+        return True
     if git("-C", root, "status", "--porcelain", "--untracked-files=no", check=False):
         return skip("it has changes to tracked files")
     operation = operation_in_progress(root)
@@ -374,9 +377,10 @@ def update_main_worktree(install=True):
     ).split()
     if git_to_stderr("-C", root, "switch", "--detach", target) != 0:
         return skip("git switch failed")
+    ok = init_submodules(root)
     if changed and install:
-        return install_dependencies(root, changed)
-    return True
+        ok = install_dependencies(root, changed) and ok
+    return ok
 
 
 def create_symlinks(worktree_dir):
@@ -406,9 +410,10 @@ def init_submodules(worktree_dir):
     """Blobless instead of shallow: a submodule is usually pinned to a commit
     behind the branch tip, and a shallow fetch of an unadvertised object is
     refused by some servers. Servers without partial clone support just fall
-    back to a full fetch, which is slow but not broken."""
+    back to a full fetch, which is slow but not broken. Return False when this
+    printed a warning."""
     if not os.path.isfile(os.path.join(worktree_dir, ".gitmodules")):
-        return
+        return True
 
     log("Initializing submodules...")
     status = git_to_stderr(
@@ -417,6 +422,8 @@ def init_submodules(worktree_dir):
     )
     if status != 0:
         log("Warning: submodule update failed")
+        return False
+    return True
 
 
 def install_dependencies(worktree_dir, lock_files=None):

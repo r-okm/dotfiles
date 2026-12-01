@@ -68,10 +68,10 @@ Options:
                       After removing, fetches with --prune in the main worktree
                       and, when it is on a detached HEAD with no changes to
                       tracked files, no operation in progress and
-                      origin/HEAD ahead of it, moves it to origin/HEAD. When
-                      that changes a lock file, installs dependencies there
-                      as in a new worktree. Otherwise it prints why it
-                      skipped.
+                      origin/HEAD ahead of it, moves it to origin/HEAD and
+                      updates its submodules. When that changes a lock file,
+                      installs dependencies there as in a new worktree.
+                      Otherwise it prints why it skipped.
   -u, --update        Update the main worktree as -r does after removing,
                       without removing anything. Exits with 1 when it prints a
                       warning.
@@ -232,6 +232,7 @@ def remove_worktree(worktree_name, force, install=True):
         core.log(f"Error: {path} is open in the workspace this runs in ({workspace})")
         core.fail("Run this from the repository's workspace, which herdr opens next to it")
 
+    closed = True
     if workspace:
         # Closed before the removal: on Windows a shell whose cwd is in the
         # worktree keeps git from deleting the directory
@@ -242,8 +243,9 @@ def remove_worktree(worktree_name, force, install=True):
         if proc is None or proc.returncode != 0:
             detail = proc and (proc.stderr or proc.stdout).strip()
             core.log(f"Warning: could not close workspace {workspace}{f': {detail}' if detail else ''}")
+            closed = False
 
-    return core.remove_worktree(worktree_name, force, install)
+    return core.remove_worktree(worktree_name, force, install) and closed
 
 
 def list_rows():
