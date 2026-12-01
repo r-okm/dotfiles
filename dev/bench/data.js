@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795766451158,
+  "lastUpdate": 1796106725735,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5053,6 +5053,37 @@ window.BENCHMARK_DATA = {
             "range": "0.2",
             "unit": "ms",
             "extra": "min: 8.5ms, max: 8.7ms, median: 8.5ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bdf78cb17af81e974d47500a8a6891a028d4793e",
+          "message": "pnpm: install pnpm standalone and let it manage Node.js (#65)\n\npnpm installed as an npm global under asdf's Node.js only moved when the\nNode.js version did. Install it with the official installer instead\n(PNPM_NO_MODIFY_PATH keeps the shell rc files untouched) and have it\nprovide Node.js, so the dependency runs the other way.\n\n- run_once_114 installs pnpm into $XDG_DATA_HOME/pnpm and the latest LTS\n  Node.js with `pnpm runtime set node lts -g`, from $HOME so no\n  packageManager or devEngines picks the versions. Updating both is left\n  to `pnpm self-update` and `pnpm runtime set node lts -g` by hand.\n- The global packages move from npm to `pnpm add -g`. npm itself is one\n  of them because pnpm's Node.js has none and Mason installs language\n  servers with it.\n- nodejs leaves .tool-versions; remove the installed one with\n  `asdf uninstall nodejs` and `asdf plugin remove nodejs` after applying.\n\nProjects still pin pnpm with packageManager and Node.js with\ndevEngines.runtime, which pnpm switches to on its own.\n\n\nnpm's default global prefix would be pnpm's Node.js inside the pnpm store, so\nNPM_CONFIG_PREFIX points at $XDG_DATA_HOME/npm, with its bin on PATH behind\npnpm's. The package script creates that bin directory, as .profile only\nadds existing directories to PATH.",
+          "timestamp": "2026-12-01T15:25:23+09:00",
+          "tree_id": "1de6ffb4017b98b1686c2dc0f4c63e5177c77321",
+          "url": "https://github.com/r-okm/dotfiles/commit/bdf78cb17af81e974d47500a8a6891a028d4793e"
+        },
+        "date": 1796106725315,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 11,
+            "range": "3.4",
+            "unit": "ms",
+            "extra": "min: 10.1ms, max: 13.5ms, median: 10.2ms (10 runs)"
           }
         ]
       }
