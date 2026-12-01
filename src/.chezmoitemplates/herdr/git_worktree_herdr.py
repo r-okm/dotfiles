@@ -58,13 +58,14 @@ Options:
   -l, --list          List worktrees under .worktree/, one per line as
                       <worktree_name> TAB <branch> TAB <workspace_id|-> TAB
                       <worktree_path>
-  -r, --remove        Remove a worktree and close its workspace. The branch is
-                      kept. Refuses when the worktree has uncommitted changes,
-                      untracked files, or a detached HEAD with commits on no
-                      branch, unless -f is given. Always refuses when the
-                      worktree's workspace is the one this runs in: run it
-                      from the repository's workspace instead. After
-                      removing, fetches with --prune in the main worktree
+  -r, --remove        Remove a worktree and close its workspace. Refuses when
+                      the worktree has uncommitted changes, untracked files,
+                      or a detached HEAD with commits on no branch, unless -f
+                      is given. Always refuses when the worktree's workspace
+                      is the one this runs in: run it from the repository's
+                      workspace instead. The branch is kept, unless gh shows a
+                      merged pull request whose head contains the branch's tip.
+                      After removing, fetches with --prune in the main worktree
                       and, when it is on a detached HEAD with no changes to
                       tracked files, no operation in progress and
                       origin/HEAD ahead of it, moves it to origin/HEAD. When
@@ -217,8 +218,8 @@ def open_workspace(path, repo, focus):
 
 def remove_worktree(worktree_name, force, install=True):
     """Remove a worktree of the repository at the current directory and close its
-    workspace, then update the main worktree. Return False when the update
-    printed a warning."""
+    workspace, as git_worktree_core.remove_worktree does the rest. Return False
+    when that printed a warning."""
     path = core.resolve_worktree_dir(worktree_name)
     workspace = workspaces_by_checkout().get(key(path))
     if workspace and workspace == os.environ.get("HERDR_WORKSPACE_ID"):

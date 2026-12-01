@@ -7,6 +7,7 @@ front-ends import it as git_worktree_core. Progress goes to stderr, results to
 stdout.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -66,15 +67,17 @@ Options:
       --resolve       Print the path of an existing worktree
       --root          Print the path of the main worktree of the repository at
                       the given directory (default: the current one)
-  -r, --remove        Remove a worktree. The branch is kept. Refuses when the
-                      worktree has uncommitted changes, untracked files, or a
-                      detached HEAD with commits on no branch, unless -f is
-                      given. After removing, fetches with --prune in the main
-                      worktree and, when it is on a detached HEAD with no
-                      changes to tracked files, no operation in progress and
-                      origin/HEAD ahead of it, moves it to origin/HEAD. When
-                      that changes a lock file, installs dependencies there as
-                      in a new worktree. Otherwise it prints why it skipped.
+  -r, --remove        Remove a worktree. Refuses when the worktree has
+                      uncommitted changes, untracked files, or a detached
+                      HEAD with commits on no branch, unless -f is given. The
+                      branch is kept, unless gh shows a merged pull request
+                      whose head contains the branch's tip. After removing,
+                      fetches with --prune in the main worktree and, when it
+                      is on a detached HEAD with no changes to tracked files,
+                      no operation in progress and origin/HEAD ahead of it,
+                      moves it to origin/HEAD. When that changes a lock file,
+                      installs dependencies there as in a new worktree.
+                      Otherwise it prints why it skipped.
   -f, --force         With -r, skip the checks above
   -h, --help          Display this help message
 
@@ -230,9 +233,10 @@ def check_removable(worktree_dir):
 
 
 def remove_worktree(worktree_name, force, install=True):
-    """Remove the worktree, then update the main worktree. Return False when the
-    update printed a warning."""
+    """Remove the worktree, then update the main worktree and delete the branch
+    if its pull request is merged. Return False when either printed a warning."""
     worktree_dir = resolve_worktree_dir(worktree_name)
+    branch = next((b for _, b, p in list_worktrees() if p == worktree_dir), None)
     if not force:
         check_removable(worktree_dir)
 
@@ -250,7 +254,59 @@ def remove_worktree(worktree_name, force, install=True):
     status = git_to_stderr("worktree", "remove", *remove_args, worktree_dir)
     if status != 0:
         raise Fail(status)
-    return update_main_worktree(install)
+    updated = update_main_worktree(install)
+    return delete_merged_branch(branch) and updated
+
+
+def pr_head_contains(root, pr, tip):
+    """Whether tip is the head of pr or behind it, as when the branch was updated
+    on GitHub. Fetches the head when it is not here."""
+    head = pr.get("headRefOid")
+    if not head:
+        return False
+    if subprocess.run(
+        ["git", "-C", root, "cat-file", "-e", head + "^{commit}"], stderr=subprocess.DEVNULL
+    ).returncode != 0 and git_to_stderr(
+        "-C", root, "fetch", "-q", "origin", f"refs/pull/{pr['number']}/head"
+    ) != 0:
+        return False
+    return subprocess.run(
+        ["git", "-C", root, "merge-base", "--is-ancestor", tip, head]
+    ).returncode == 0
+
+
+def delete_merged_branch(branch):
+    """Delete the local branch when gh shows a merged pull request whose head
+    contains the branch's tip. Squash merges leave the branch unmerged for git, so -D.
+    Without gh, its login or such a pull request, do nothing. Return False when
+    this printed a warning."""
+    gh = shutil.which("gh")
+    if not branch or branch == "(detached)" or gh is None:
+        return True
+    root = get_repo_root()
+    try:
+        proc = subprocess.run(
+            [gh, "pr", "list", "--state", "merged", "--head", branch,
+             "--json", "number,headRefOid"],
+            cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        prs = json.loads(proc.stdout) if proc.returncode == 0 else []
+    except (OSError, ValueError):
+        return True
+    tip = git("-C", root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False).strip()
+    if not prs or not tip:
+        return True
+    merged = next((pr for pr in prs if pr.get("headRefOid") == tip), None) or next(
+        (pr for pr in prs if pr_head_contains(root, pr, tip)), None
+    )
+    if merged is None:
+        log(f"Keeping branch {branch}: merged PR #{prs[0]['number']} does not contain its tip")
+        return True
+    log(f"Deleting branch {branch}: PR #{merged['number']} is merged")
+    if git_to_stderr("-C", root, "branch", "-D", branch) != 0:
+        log(f"Warning: could not delete branch {branch}")
+        return False
+    return True
 
 
 def operation_in_progress(root):
