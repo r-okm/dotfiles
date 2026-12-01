@@ -8,6 +8,7 @@ stdout.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -20,6 +21,16 @@ SYMLINK_TARGETS = (
     ".claude/settings.local.json",
     ".claude/local",
 )
+
+# (lock file, command) run in a new worktree when the lock file exists and the
+# command is on PATH
+INSTALL_COMMANDS = (
+    ("uv.lock", ("uv", "sync", "--locked")),
+    ("pnpm-lock.yaml", ("pnpm", "install", "--frozen-lockfile")),
+)
+
+# Set to a non-empty value to skip installing dependencies, like --no-install
+NO_INSTALL_ENV = "GIT_WORKTREE_NO_INSTALL"
 
 PROG = os.path.basename(sys.argv[0])
 
@@ -37,7 +48,18 @@ Options:
                       (branch_suffix is optional)
                       These three print the worktree path. An existing
                       worktree is returned as is, without fetching, creating
-                      symlinks or initializing submodules.
+                      symlinks, initializing submodules or installing
+                      dependencies.
+      --no-install    With -b and -c, skip installing dependencies in a new
+                      worktree (also skipped when GIT_WORKTREE_NO_INSTALL is
+                      set to a non-empty value). Otherwise, with uv.lock and
+                      uv on PATH, runs `uv sync --locked`, and with
+                      pnpm-lock.yaml and pnpm on PATH, runs
+                      `pnpm install --frozen-lockfile`. A failure only prints
+                      a warning.
+      --install       With -p, install dependencies as above. Off by default
+                      for -p, because installing runs code from the pull
+                      request (package scripts, build backends).
   -l, --list          List worktrees under .worktree/, one per line as
                       <worktree_name> TAB <branch> TAB <worktree_path>
       --resolve       Print the path of an existing worktree
@@ -262,7 +284,34 @@ def init_submodules(worktree_dir):
         log("Warning: submodule update failed")
 
 
-def create_worktree(branch, start_point=None):
+def install_dependencies(worktree_dir):
+    """Run INSTALL_COMMANDS in the worktree, with their output on stderr."""
+    if os.environ.get(NO_INSTALL_ENV):
+        return
+    for lock_file, (command, *args) in INSTALL_COMMANDS:
+        if not os.path.isfile(os.path.join(worktree_dir, lock_file)):
+            continue
+        # The full path, so that pnpm.cmd is found on Windows
+        executable = shutil.which(command)
+        if executable is None:
+            log(f"Warning: {lock_file} found but {command} is not on PATH; skipped")
+            continue
+        log(f"Installing dependencies: {' '.join((command, *args))}")
+        sys.stdout.flush()
+        sys.stderr.flush()
+        try:
+            status = subprocess.run(
+                [executable, *args], cwd=worktree_dir,
+                stdin=subprocess.DEVNULL, stdout=sys.stderr,
+            ).returncode
+        except OSError as e:
+            log(f"Warning: {command} failed: {e}")
+            continue
+        if status != 0:
+            log(f"Warning: {command} exited with status {status}")
+
+
+def create_worktree(branch, start_point=None, install=True):
     """Return the worktree path. With start_point, the branch is created there
     instead of checked out."""
     worktree_name = branch.replace("/", "-")
@@ -285,6 +334,8 @@ def create_worktree(branch, start_point=None):
             raise Fail(status)
         create_symlinks(worktree_dir)
         init_submodules(worktree_dir)
+        if install:
+            install_dependencies(worktree_dir)
 
     return worktree_dir
 
@@ -314,28 +365,43 @@ def resolve_new_branch_name(suffix):
     return f"{user_name}/{suffix}"
 
 
-def create_from_pr(pr_number):
+def create_from_pr(pr_number, install=True):
     log(f"Fetching PR #{pr_number} info...")
-    return create_worktree(resolve_branch_from_pr(pr_number))
+    return create_worktree(resolve_branch_from_pr(pr_number), install=install)
 
 
-def create_new_branch(suffix):
+def create_new_branch(suffix, install=True):
     """Create <user.name>/<suffix> from the remote HEAD; suffix may be empty."""
     new_branch = resolve_new_branch_name(suffix)
     base_ref = git("symbolic-ref", "refs/remotes/origin/HEAD").strip()
-    return create_worktree(new_branch, base_ref)
+    return create_worktree(new_branch, base_ref, install=install)
+
+
+def check_install_option(mode, install):
+    """Return whether to install dependencies for mode, given --install (True),
+    --no-install (False) or neither (None)."""
+    if install is False and mode not in ("branch", "create"):
+        fail("Error: --no-install only applies to -b and -c")
+    if install is True and mode != "pr":
+        fail("Error: --install only applies to -p")
+    return install if install is not None else mode != "pr"
 
 
 def run(argv):
     mode = None
     target = ""
     force = False
+    install = None
 
     for arg in argv:
         if arg in MODES:
             mode = MODES[arg]
         elif arg in ("-f", "--force"):
             force = True
+        elif arg == "--no-install":
+            install = False
+        elif arg == "--install":
+            install = True
         elif arg in ("-h", "--help"):
             print(HELP, end="")
             return
@@ -353,6 +419,7 @@ def run(argv):
 
     if force and mode != "remove":
         fail("Error: -f/--force only applies to -r/--remove")
+    install = check_install_option(mode, install)
 
     # -c, -l and --root may omit the target
     if not target and mode not in ("create", "list", "root"):
@@ -375,11 +442,11 @@ def run(argv):
         fail("Error: Not in a git repository")
 
     if mode == "branch":
-        print(create_worktree(target), flush=True)
+        print(create_worktree(target, install=install), flush=True)
     elif mode == "pr":
-        print(create_from_pr(target), flush=True)
+        print(create_from_pr(target, install=install), flush=True)
     elif mode == "create":
-        print(create_new_branch(target), flush=True)
+        print(create_new_branch(target, install=install), flush=True)
     elif mode == "list":
         for row in list_worktrees():
             print("\t".join(row))

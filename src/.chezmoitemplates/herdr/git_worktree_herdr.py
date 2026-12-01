@@ -40,7 +40,18 @@ Options:
   -o, --open          Open the workspace of an existing worktree
                       These four print the worktree path on the last line of
                       stdout. An existing worktree is returned as is, without
-                      fetching, creating symlinks or initializing submodules.
+                      fetching, creating symlinks, initializing submodules
+                      or installing dependencies.
+      --no-install    With -b and -c, skip installing dependencies in a new
+                      worktree (also skipped when GIT_WORKTREE_NO_INSTALL is
+                      set to a non-empty value). Otherwise, with uv.lock and
+                      uv on PATH, runs `uv sync --locked`, and with
+                      pnpm-lock.yaml and pnpm on PATH, runs
+                      `pnpm install --frozen-lockfile`, before printing the
+                      path. A failure only prints a warning.
+      --install       With -p, install dependencies as above. Off by default
+                      for -p, because installing runs code from the pull
+                      request (package scripts, build backends).
       --focus         With the four above, switch to the workspace. Without
                       it, the workspace opens in the background.
   -l, --list          List worktrees under .worktree/, one per line as
@@ -229,6 +240,7 @@ def run(argv):
     target = ""
     force = False
     focus = False
+    install = None
 
     for arg in argv:
         if arg in MODES:
@@ -237,6 +249,10 @@ def run(argv):
             force = True
         elif arg == "--focus":
             focus = True
+        elif arg == "--no-install":
+            install = False
+        elif arg == "--install":
+            install = True
         elif arg in ("-h", "--help"):
             print(HELP, end="")
             return
@@ -255,6 +271,7 @@ def run(argv):
         core.fail("Error: -f/--force only applies to -r/--remove")
     if focus and mode in ("list", "remove"):
         core.fail("Error: --focus only applies to -b, -p, -c and -o")
+    install = core.check_install_option(mode, install)
     if not target and mode not in ("create", "list"):
         core.log("Error: Please specify a branch name, PR number or worktree name")
         core.log(HELP.rstrip("\n"))
@@ -276,11 +293,11 @@ def run(argv):
         return
 
     if mode == "branch":
-        path = core.create_worktree(target)
+        path = core.create_worktree(target, install=install)
     elif mode == "pr":
-        path = core.create_from_pr(target)
+        path = core.create_from_pr(target, install=install)
     elif mode == "create":
-        path = core.create_new_branch(target)
+        path = core.create_new_branch(target, install=install)
     else:  # open
         path = core.resolve_worktree_dir(target)
 
