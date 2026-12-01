@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796106725735,
+  "lastUpdate": 1796119702309,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5084,6 +5084,37 @@ window.BENCHMARK_DATA = {
             "range": "3.4",
             "unit": "ms",
             "extra": "min: 10.1ms, max: 13.5ms, median: 10.2ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "a86ac3f87130296f5853032be7745e216513f550",
+          "message": "worktree: fix the main worktree update after removal\n\nA main worktree with a branch checked out is a normal state for repositories\nworked on in place, so leave it with a note instead of a warning. The warning\nmade every removal from the ghq picker stop on \"Press Enter\" and -u exit 1.\n\nAfter moving the main worktree, update its submodules as a new worktree does.\nLeft at their old commits, they showed up as changes to tracked files and\nblocked every later update.\n\nCount a herdr workspace that could not be closed as a warning too, so the\npicker stops and the message can be read.",
+          "timestamp": "2026-12-01T18:59:54+09:00",
+          "tree_id": "691add34db1de2b35c4bde15259b1af4a938f3b2",
+          "url": "https://github.com/r-okm/dotfiles/commit/a86ac3f87130296f5853032be7745e216513f550"
+        },
+        "date": 1796119701527,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 8.9,
+            "range": "0.0",
+            "unit": "ms",
+            "extra": "min: 8.9ms, max: 8.9ms, median: 8.8ms (10 runs)"
           }
         ]
       }
