@@ -40,6 +40,9 @@ main() {
   # asdf
   export ASDF_DATA_DIR="$XDG_DATA_HOME/asdf"
 
+  # pnpm
+  export PNPM_HOME="$XDG_DATA_HOME/pnpm"
+
   # deno
   export DENO_INSTALL="$HOME/.deno"
 
@@ -58,8 +61,8 @@ main() {
   export WORK_GITHUB_ORG_ACTIVE='{{ if gt (len .work.github_orgs) 0 }}1{{ else }}0{{ end }}'
 
   # prepend bin directories to PATH, in this order: mason managed tools, dotnet,
-  # go bin, go workspace bin, deno bin, asdf shims, neovim built from source,
-  # user specific bin
+  # go bin, go workspace bin, deno bin, asdf shims, pnpm bin, neovim built from
+  # source, user specific bin
   local dir
   for dir in \
     "$HOME/.local/share/nvim/mason/bin" \
@@ -68,6 +71,7 @@ main() {
     "${GOPATH:-$HOME/go}/bin" \
     "$DENO_INSTALL/bin" \
     "$ASDF_DATA_DIR/shims" \
+    "$PNPM_HOME/bin" \
     "$HOME/neovim/bin" \
     "$HOME/.local/bin"; do
     if [ -d "$dir" ]; then
