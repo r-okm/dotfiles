@@ -19,8 +19,8 @@ return {
     local python = vim.fs.joinpath(config.root_dir, ".venv", "bin", "python")
     if vim.fn.executable(python) == 1 then
       -- client.settings は config.settings と同じテーブルなので、差し替えずに書き換える。
-      config.settings.python = config.settings.python or {}
-      config.settings.python.pythonPath = python
+      local settings = config.settings --[[@as table]]
+      settings.python = vim.tbl_extend("force", settings.python or {}, { pythonPath = python })
     end
   end,
 }
