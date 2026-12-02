@@ -3,7 +3,6 @@ local _ENALBED_LANGUAGE_SERVERS = {
   "bicep",
   "biome",
   "buf_ls",
-  "cspell_ls",
   "cssls",
   "docker_compose_language_service",
   "dockerls",
