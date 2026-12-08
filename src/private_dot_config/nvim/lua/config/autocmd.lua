@@ -38,7 +38,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
       require("telescope.builtin").lsp_references()
     end)
 
-    set_buf_key("n", "grn", vim.lsp.buf.rename)
     set_buf_key({ "n", "v" }, "gra", function()
       vim.lsp.buf.code_action({
         filter = function(action)
@@ -47,24 +46,37 @@ vim.api.nvim_create_autocmd("LspAttach", {
       })
     end)
 
-    if client:supports_method("textDocument/hover") then
-      set_buf_key("n", "K", function()
+    -- Checked at keypress: some servers (e.g. bicep) register methods dynamically after LspAttach.
+    local function supported(method)
+      return #vim.lsp.get_clients({ bufnr = bufnr, method = method }) > 0
+    end
+    -- Fall back to the built-in key (keywordprg / digraph) when no client supports the method.
+    local function feed_builtin(keys)
+      vim.api.nvim_feedkeys(vim.keycode(keys), "n", false)
+    end
+
+    set_buf_key("n", "K", function()
+      if supported("textDocument/hover") then
         vim.lsp.buf.hover({
           border = "single",
         })
-      end)
-    end
+      else
+        feed_builtin((vim.v.count > 0 and vim.v.count or "") .. "K")
+      end
+    end)
 
-    if client:supports_method("textDocument/signatureHelp") then
-      set_buf_key("i", "<C-k>", function()
+    set_buf_key("i", "<C-k>", function()
+      if supported("textDocument/signatureHelp") then
         vim.lsp.buf.signature_help({
           close_events = { "ModeChanged", "CursorMovedI" },
           border = "single",
           silent = true,
           focusable = false,
         })
-      end)
-    end
+      else
+        feed_builtin("<C-k>")
+      end
+    end)
   end,
 })
 
