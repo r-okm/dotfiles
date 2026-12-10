@@ -36,6 +36,14 @@ local languages = {
   "zsh",
 }
 
+-- Without CC, `tree-sitter build` on Windows looks for MSVC's cl.exe. Use gcc from
+-- `scoop install mingw` instead; zig cc rejects the `--target=x86_64-pc-windows-msvc`
+-- that tree-sitter passes. Set at module load so `build`, `:TSInstall` and a headless
+-- install all see it (vim.system inherits nvim's environment).
+if vim.fn.has("win32") == 1 and not vim.env.CC then
+  vim.env.CC = "gcc"
+end
+
 -- Parsers are fetched only from `build` (Lazy install/update), never on startup, so that
 -- external repositories are pulled at a moment the user chooses. `wait` keeps a headless
 -- `Lazy! sync` from exiting mid-install and leaving a parser without its queries.
