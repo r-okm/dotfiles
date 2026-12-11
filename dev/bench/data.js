@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796119702309,
+  "lastUpdate": 1796980529058,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5115,6 +5115,37 @@ window.BENCHMARK_DATA = {
             "range": "0.0",
             "unit": "ms",
             "extra": "min: 8.9ms, max: 8.9ms, median: 8.8ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "6f26bd9ac8251a974a0b32185aedca1a38e772d6",
+          "message": "claude: add a delegate skill to hand work to Claude in a new worktree\n\n\"Create a workspace and ask Claude there to do this\" was typed about 20\ntimes in two weeks, and nearly the same words were read two ways:\n\"ワークスペースを作って作業を始めて\" was once worked on in the same session\nand once delegated. /delegate fixes the meaning (a new worktree, a new\nClaude session in its workspace, a first request; the user carries on\nthere) and shortens the request to the task itself. Without a task, it\ndelegates what the conversation settled on.\n\nIt is slash-only (disable-model-invocation). Requests in plain words keep\ngoing through the worktree skill, whose description already triggers on\nthem, and a second description would compete with it. Worktree only,\nsame-session work, an existing workspace and a Claude that is already\nrunning stay with that skill too.\n\n--model and --effort set the delegated Claude, not this session. The\nvalid effort levels are listed because claude ignores an unknown one\nwithout an error, so the script cannot report it.\n\nThe steps are written out rather than referring to the worktree skill,\nwhich is not loaded when this one is invoked. The skill also says what a\nrequest must contain, since the other Claude does not see this\nconversation.",
+          "timestamp": "2026-12-11T18:07:33+09:00",
+          "tree_id": "d81ba8ef0008ef21c4dee51e7df680c0460a49b7",
+          "url": "https://github.com/r-okm/dotfiles/commit/6f26bd9ac8251a974a0b32185aedca1a38e772d6"
+        },
+        "date": 1796980528264,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 8.6,
+            "range": "0.3",
+            "unit": "ms",
+            "extra": "min: 8.5ms, max: 8.8ms, median: 8.5ms (10 runs)"
           }
         ]
       }
