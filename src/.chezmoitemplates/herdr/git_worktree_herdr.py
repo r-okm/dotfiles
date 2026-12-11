@@ -15,16 +15,24 @@ destroy-unattached to defer it).
 
 import json
 import os
+import shlex
 import shutil
 import socket
 import subprocess
 import sys
+import time
 
 # python -I leaves the script's directory off sys.path; core sits next to this file
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import git_worktree_core as core  # noqa: E402
 
 PROG = os.path.basename(sys.argv[0])
+
+CLAUDE_START_TIMEOUT = 30  # seconds
+# Claude can show as idle for a moment before it starts on the prompt
+CLAUDE_IDLE_GRACE = 5  # seconds
+# The prompt is passed as one command argument, which Linux caps at 128 KiB
+CLAUDE_PROMPT_MAX_BYTES = 120_000
 
 HELP = f"""\
 Usage: {PROG} [OPTIONS] [<branch_name|pr_number|branch_suffix|worktree_name>]
@@ -55,6 +63,22 @@ Options:
                       request (package scripts, build backends).
       --focus         With the four above, switch to the workspace. Without
                       it, the workspace opens in the background.
+      --claude <file> With -b, -c and -o, start Claude in the workspace with
+                      the file's content as its first prompt, and wait until
+                      Claude is working on it. Arguments after `--` are
+                      passed to claude. Not with -p: Claude would load the
+                      settings and hooks that the pull request carries. With
+                      -c, refuses a branch_suffix whose worktree already
+                      exists. Claude starts in the pane of a workspace this
+                      opens; in a workspace that was already open, in the one
+                      pane without an agent whose cwd is the worktree and
+                      whose shell is at its prompt. Exits with 1, still
+                      printing the path, when there is no such single pane,
+                      when Claude stops at a dialog (such as the folder trust
+                      check), when it stays idle without working on the
+                      prompt (as with an unknown model), or when it is not
+                      seen starting within {CLAUDE_START_TIMEOUT} seconds.
+                      Not supported on Windows.
   -l, --list          List worktrees under .worktree/, one per line as
                       <worktree_name> TAB <branch> TAB <workspace_id|-> TAB
                       <worktree_path>
@@ -88,6 +112,7 @@ Examples:
   {PROG} -b feature/new-feature
   {PROG} -p 123
   {PROG} -c new-feature --focus
+  {PROG} -c new-feature --claude request.md -- --model opus
   {PROG} -l
   {PROG} -o feature-new-feature
   {PROG} -r feature-new-feature
@@ -130,13 +155,29 @@ def key(path):
     return os.path.normcase(os.path.normpath(path))
 
 
+def result_of(proc):
+    """Return the result in herdr's JSON response, or an empty dict when there is none."""
+    try:
+        result = json.loads(proc.stdout)["result"]
+    except (AttributeError, ValueError, KeyError, TypeError):
+        return {}
+    return result if isinstance(result, dict) else {}
+
+
+def herdr_result(*args):
+    """Run herdr and return the result in its JSON response, or an empty dict when it failed."""
+    return result_of(herdr(*args))
+
+
+def error_suffix(proc):
+    """Return what a failed herdr printed, as ': <text>' to end a message with, or ''."""
+    text = proc and (proc.stderr or proc.stdout).strip()
+    return f": {text}" if text else ""
+
+
 def list_workspaces():
     """Return herdr's workspaces in sidebar order, or [] without herdr."""
-    proc = herdr("workspace", "list")
-    try:
-        return json.loads(proc.stdout)["result"]["workspaces"]
-    except (AttributeError, ValueError, KeyError, TypeError):
-        return []
+    return herdr_result("workspace", "list").get("workspaces") or []
 
 
 def workspaces_by_checkout():
@@ -202,8 +243,9 @@ def group_with_repository(path):
         pass  # the order is cosmetic
 
 
-def open_workspace(path, repo, focus):
-    """Open (or focus) the workspace of a checkout. Return an error message, or None.
+def open_worktree(path, repo, focus):
+    """Open (or focus) the workspace of a checkout. Return an error message or
+    None, and herdr's description of what it opened (empty when it gave none).
 
     herdr also opens the repository's workspace when it is closed; it is left
     open as the place to remove worktrees from.
@@ -214,12 +256,97 @@ def open_workspace(path, repo, focus):
         "--focus" if focus else "--no-focus",
     )
     if proc is None:
-        return "herdr is not installed"
+        return "herdr is not installed", {}
     if proc.returncode != 0:
-        return (proc.stderr or proc.stdout).strip()
+        return (proc.stderr or proc.stdout).strip(), {}
     if key(path) not in opened:
         group_with_repository(path)
-    return None
+    return None, result_of(proc)
+
+
+def open_workspace(path, repo, focus):
+    """Open (or focus) the workspace of a checkout. Return an error message, or None."""
+    return open_worktree(path, repo, focus)[0]
+
+
+def at_shell_prompt(pane):
+    """Whether the pane's shell is in the foreground, with no command, editor or agent running."""
+    info = herdr_result("pane", "process-info", "--pane", pane).get("process_info") or {}
+    shell = info.get("shell_pid")
+    return bool(shell) and info.get("foreground_process_group_id") == shell
+
+
+def pane_for_claude(opened, path):
+    """Return the pane to start Claude in, or fail when the choice is not obvious."""
+    try:
+        if not opened["already_open"]:
+            return opened["root_pane"]["pane_id"]
+        workspace = opened["workspace"]["workspace_id"]
+    except (KeyError, TypeError):
+        core.fail("Error: herdr did not report the workspace it opened; Claude not started")
+    panes = herdr_result("pane", "list", "--workspace", workspace).get("panes") or []
+    # A suspended agent leaves the shell in the foreground and keeps its state on the pane
+    free = [
+        p["pane_id"]
+        for p in panes
+        if not p.get("agent")
+        and p.get("cwd")
+        and key(p["cwd"]) == key(path)
+        and at_shell_prompt(p["pane_id"])
+    ]
+    if len(free) != 1:
+        core.log(
+            f"Error: workspace {workspace} has {len(free)} panes without an agent at a shell"
+            f" prompt in {path}; Claude not started"
+        )
+        core.fail("Start Claude there by hand, or free exactly one such pane and run this again with -o")
+    return free[0]
+
+
+def start_claude(opened, path, prompt_file, claude_args):
+    """Start Claude in the workspace of the worktree at path, with the content of
+    prompt_file as its first prompt, and wait until it is working on it. Fail otherwise.
+
+    The command is typed into the pane's shell (POSIX quoting), with the prompt
+    read from the file there: herdr's `agent start` refuses arguments that
+    contain newlines.
+    """
+    pane = pane_for_claude(opened, path)
+    command = " ".join(
+        ["claude", *map(shlex.quote, claude_args), "--", '"$(cat ' + shlex.quote(prompt_file) + ')"']
+    )
+    core.log(f"Starting Claude in pane {pane}")
+    # A half-typed line would run joined to the command
+    herdr("pane", "send-keys", pane, "ctrl+u")
+    proc = herdr("pane", "run", pane, command)
+    if proc is None or proc.returncode != 0:
+        core.fail(f"Error: could not run claude in pane {pane}{error_suffix(proc)}")
+
+    # herdr reports Claude as unknown while it starts up, both before it works
+    # on the prompt and before it stops at a dialog. A turn that fails at once,
+    # as with an unknown model, leaves it idle without ever working.
+    deadline = time.monotonic() + CLAUDE_START_TIMEOUT
+    idle_since = None
+    while (now := time.monotonic()) < deadline:
+        state = herdr_result("pane", "get", pane).get("pane") or {}
+        status = state.get("agent_status") if state.get("agent") == "claude" else None
+        if status == "working":
+            core.log(f"Claude is working in pane {pane}")
+            return
+        if status == "blocked":
+            core.fail(f"Error: Claude is waiting at a dialog in pane {pane}; answer it there")
+        if status not in ("idle", "done"):
+            idle_since = None
+        elif idle_since is None:
+            idle_since = now
+        elif now - idle_since >= CLAUDE_IDLE_GRACE:
+            core.log(f"Error: Claude is not working on the prompt in pane {pane}")
+            core.fail("It stopped on an error (such as an unknown model) or has already finished; look at the pane")
+        time.sleep(0.3)
+    core.fail(
+        f"Error: Claude was not seen starting in pane {pane} within"
+        f" {CLAUDE_START_TIMEOUT} seconds; look at the pane"
+    )
 
 
 def remove_worktree(worktree_name, force, install=True):
@@ -241,8 +368,7 @@ def remove_worktree(worktree_name, force, install=True):
         core.log(f"Closing herdr workspace: {workspace}")
         proc = herdr("workspace", "close", workspace)
         if proc is None or proc.returncode != 0:
-            detail = proc and (proc.stderr or proc.stdout).strip()
-            core.log(f"Warning: could not close workspace {workspace}{f': {detail}' if detail else ''}")
+            core.log(f"Warning: could not close workspace {workspace}{error_suffix(proc)}")
             closed = False
 
     return core.remove_worktree(worktree_name, force, install) and closed
@@ -260,9 +386,18 @@ def run(argv):
     force = False
     focus = False
     install = None
+    prompt_file = None
+    claude_args = []
 
-    for arg in argv:
-        if arg in MODES:
+    args = iter(argv)
+    for arg in args:
+        if arg == "--":
+            claude_args = list(args)
+        elif arg == "--claude":
+            prompt_file = next(args, None)
+            if prompt_file is None:
+                core.fail("Error: --claude needs the file that holds the prompt")
+        elif arg in MODES:
             mode = MODES[arg]
         elif arg in ("-f", "--force"):
             force = True
@@ -290,6 +425,28 @@ def run(argv):
         core.fail("Error: -f/--force only applies to -r/--remove")
     if focus and mode in ("list", "remove", "update"):
         core.fail("Error: --focus only applies to -b, -p, -c and -o")
+    if claude_args and prompt_file is None:
+        core.fail("Error: arguments after -- only apply with --claude")
+    if prompt_file is not None:
+        if mode not in ("branch", "create", "open"):
+            core.fail("Error: --claude only applies to -b, -c and -o")
+        if os.name == "nt":
+            core.fail("Error: --claude is not supported on Windows")
+        if shutil.which("herdr") is None:
+            core.fail("Error: --claude needs herdr")
+        prompt_file = os.path.abspath(prompt_file)
+        try:
+            with open(prompt_file, encoding="utf-8") as f:
+                prompt = f.read()
+        except (OSError, ValueError) as e:
+            core.fail(f"Error: cannot read the prompt for --claude: {e}")
+        if not prompt.strip():
+            core.fail(f"Error: the prompt for --claude is empty: {prompt_file}")
+        if len(prompt.encode()) > CLAUDE_PROMPT_MAX_BYTES:
+            core.fail(
+                f"Error: the prompt for --claude is over {CLAUDE_PROMPT_MAX_BYTES} bytes,"
+                f" more than a command argument holds: {prompt_file}"
+            )
     install = core.check_install_option(mode, install)
     if not target and mode not in ("create", "list", "update"):
         core.log("Error: Please specify a branch name, PR number or worktree name")
@@ -315,6 +472,13 @@ def run(argv):
             raise core.Fail()
         return
 
+    if mode == "create" and prompt_file is not None and target:
+        # -c returns an existing worktree as it is, with whatever work it holds
+        existing = core.worktree_dir_for(core.resolve_new_branch_name(target).replace("/", "-"))
+        if os.path.isdir(existing):
+            core.log(f"Error: {existing} already exists; Claude not started in a worktree -c did not create")
+            core.fail("To start Claude in it, use -o with the worktree name; otherwise pick another branch_suffix")
+
     if mode == "branch":
         path = core.create_worktree(target, install=install)
     elif mode == "pr":
@@ -324,13 +488,19 @@ def run(argv):
     else:  # open
         path = core.resolve_worktree_dir(target)
 
+    opened = {}
     if shutil.which("herdr") is None:
         core.log("Warning: herdr is not installed; no workspace opened")
     else:
-        error = open_workspace(path, core.get_repo_root(), focus)
+        error, opened = open_worktree(path, core.get_repo_root(), focus)
         if error:
             core.log(f"Warning: herdr worktree open failed; no workspace opened: {error}")
-    print(path, flush=True)
+
+    try:
+        if prompt_file is not None:
+            start_claude(opened, path, prompt_file, claude_args)
+    finally:
+        print(path, flush=True)
 
 
 def main():
