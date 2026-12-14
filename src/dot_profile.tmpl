@@ -62,12 +62,11 @@ main() {
   # env vars managed with chezmoi
   export WORK_GITHUB_ORG_ACTIVE='{{ if gt (len .work.github_orgs) 0 }}1{{ else }}0{{ end }}'
 
-  # prepend bin directories to PATH, in this order: mason managed tools, dotnet,
-  # go bin, go workspace bin, deno bin, asdf shims, npm global bin, pnpm bin,
-  # neovim built from source, user specific bin
+  # prepend bin directories to PATH, in this order: dotnet, go bin, go workspace
+  # bin, deno bin, asdf shims, npm global bin, pnpm bin, neovim built from source,
+  # user specific bin
   local dir
   for dir in \
-    "$HOME/.local/share/nvim/mason/bin" \
     "$DOTNET_ROOT" \
     "${GOROOT:-/usr/local/go}/bin" \
     "${GOPATH:-$HOME/go}/bin" \
