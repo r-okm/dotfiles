@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796980529058,
+  "lastUpdate": 1797230441069,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5146,6 +5146,37 @@ window.BENCHMARK_DATA = {
             "range": "0.3",
             "unit": "ms",
             "extra": "min: 8.5ms, max: 8.8ms, median: 8.5ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "86bfb605cbfa6987f75091d73d79a8a945dafcce",
+          "message": "nvim: install language tools here instead of with Mason\n\nnvim-config drops mason.nvim, so the language servers, formatters and\nlinters it used are installed by chezmoi scripts, at the versions\nmason-lock.json pinned. Changing a version in a script re-runs it on the\nnext apply.\n\n- npm packages go to the pnpm global list.\n- sqls is built with go install, as Mason did.\n- Release binaries go to ~/.local/opt/<name>/<version> with a link or a\n  wrapper in ~/.local/bin; older versions are removed. The assets are the\n  ones Mason's registry names. clang-format is a uv tool.\n- jdtls and cspell-lsp are not installed. nvim-config enables a server\n  only when its command is on PATH, so they stay off.\n- Windows gets nothing: tools needed there are installed by hand.\n\nThe npm package was only there because Mason installs with npm and\npnpm's Node.js has none; it is dropped from the list but stays installed\nuntil `pnpm remove -g npm`. mason/bin leaves PATH. Mason's own directory\nwas never managed by chezmoi: delete ~/.local/share/nvim/mason manually.",
+          "timestamp": "2026-12-14T15:33:05+09:00",
+          "tree_id": "0b73632bf71d235b32a2714d7aadd1c2fcbf05d5",
+          "url": "https://github.com/r-okm/dotfiles/commit/86bfb605cbfa6987f75091d73d79a8a945dafcce"
+        },
+        "date": 1797230440451,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 4.4,
+            "range": "0.6",
+            "unit": "ms",
+            "extra": "min: 4.3ms, max: 4.9ms, median: 4.3ms (10 runs)"
           }
         ]
       }
