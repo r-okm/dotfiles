@@ -1,6 +1,6 @@
 local M = {}
 
---- Buffers with more lines than this skip treesitter highlight/indent and vim-matchup's treesitter backend
+--- Buffers with more lines than this skip vim-matchup's treesitter backend
 M.large_buffer_line_threshold = 5000
 
 ---通常 visual モード時の選択範囲のテキストを取得する

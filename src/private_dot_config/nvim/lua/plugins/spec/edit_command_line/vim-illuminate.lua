@@ -1,9 +1,6 @@
 ---@type LazyPluginSpec
 return {
   "https://github.com/RRethy/vim-illuminate",
-  dependencies = {
-    "https://github.com/nvim-treesitter/nvim-treesitter",
-  },
   event = { "BufReadPost", "BufNewFile", "VeryLazy" },
   config = function()
     require("illuminate").configure({

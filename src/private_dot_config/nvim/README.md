@@ -10,21 +10,8 @@ git clone https://github.com/r-okm/nvim-config ~/.config/nvim
 
 ### Tree-sitter Parsers
 
-[nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter) (main branch) builds parsers locally, so the following tools are required:
-
-- [tree-sitter CLI](https://github.com/tree-sitter/tree-sitter/tree/master/crates/cli)
-- A C compiler
-  - Windows: gcc from `scoop install mingw` (`scoop install tree-sitter` installs the CLI)
-
-On Windows, this config sets `CC=gcc` inside Neovim unless `CC` is already set.
-Without `CC`, `tree-sitter build` looks for MSVC (`cl.exe`).
-`zig cc` cannot be used because it rejects the `--target=x86_64-pc-windows-msvc` option that tree-sitter passes.
-
-Parsers are installed by `:Lazy build nvim-treesitter`, or headlessly:
-
-```bash
-nvim --headless "+Lazy! build nvim-treesitter" +qa
-```
+This config does not use nvim-treesitter, to avoid building third-party parsers.
+Only the parsers bundled with Neovim (c, lua, markdown, markdown_inline, query, vim, vimdoc, diff, ...) are used; other filetypes use Vim's regex syntax and LSP semantic tokens.
 
 ## Directory Structure
 
