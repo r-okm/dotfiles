@@ -8,11 +8,6 @@ Personal Neovim configuration files.
 git clone https://github.com/r-okm/nvim-config ~/.config/nvim
 ```
 
-### Tree-sitter Parsers
-
-This config does not use nvim-treesitter, to avoid building third-party parsers.
-Only the parsers bundled with Neovim (c, lua, markdown, markdown_inline, query, vim, vimdoc, diff, ...) are used; other filetypes use Vim's regex syntax and LSP semantic tokens.
-
 ## Directory Structure
 
 ```text

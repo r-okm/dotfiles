@@ -137,3 +137,15 @@ vim.api.nvim_create_autocmd({ "WinLeave" }, {
     end
   end,
 })
+
+-- Treesitter highlight for parsers bundled with Neovim whose ftplugins do not start it
+-- (lua, markdown, help and query already do)
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("r-okm.TreesitterStart", {}),
+  pattern = { "c", "diff", "vim" },
+  callback = function(ctx)
+    if not util.is_large_buffer(ctx.buf) then
+      pcall(vim.treesitter.start, ctx.buf)
+    end
+  end,
+})
