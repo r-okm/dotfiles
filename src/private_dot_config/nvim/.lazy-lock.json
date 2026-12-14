@@ -20,8 +20,6 @@
   "leap.nvim": { "branch": "main", "commit": "2f71549c519d8c047b3e3fd3c42261a6981998bc" },
   "lualine.nvim": { "branch": "master", "commit": "221ce6b2d999187044529f49da6554a92f740a96" },
   "luamigemo": { "branch": "main", "commit": "137392e925254b49095121f67223386844882077" },
-  "mason-lock.nvim": { "branch": "main", "commit": "0e771d2b13ad051ffd199d56275644b27d8eb282" },
-  "mason.nvim": { "branch": "main", "commit": "fc98833b6da5de5a9c5b1446ac541577059555be" },
   "migemo-compact-dict-latest": { "branch": "master", "commit": "043c04bf2c0be8a730c25c9ecfb08265dd0d340c" },
   "none-ls.nvim": { "branch": "main", "commit": "838f6f9df491bf0d3e5afc91866a052ed5d6e680" },
   "nvim-autopairs": { "branch": "master", "commit": "23320e75953ac82e559c610bec5a90d9c6dfa743" },

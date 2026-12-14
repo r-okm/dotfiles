@@ -20,7 +20,6 @@ return {
         },
         leap = true,
         lsp_saga = true,
-        mason = true,
         native_lsp = {
           enabled = true,
           underlines = {

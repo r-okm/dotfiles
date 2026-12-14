@@ -36,6 +36,5 @@ git clone https://github.com/r-okm/nvim-config ~/.config/nvim
 │       ├── ft-config.lua          # File type specific configurations
 │       └── util.lua               # Utility functions
 ├── snippets/                      # Custom snippet definitions
-├── lazy-lock.json                 # Plugin version lock file
-└── mason-lock.json                # Mason package lock file
+└── lazy-lock.json                 # Plugin version lock file
 ```

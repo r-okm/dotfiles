@@ -7,7 +7,6 @@ local _ENALBED_LANGUAGE_SERVERS = {
   "docker_compose_language_service",
   "dockerls",
   "eslint",
-  "jdtls",
   "jsonls",
   "lemminx",
   "lua_ls",

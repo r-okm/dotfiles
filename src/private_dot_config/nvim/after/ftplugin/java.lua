@@ -1,4 +1,8 @@
-local jdtls_install_location = os.getenv("MASON") .. "/packages/jdtls"
+local mason = os.getenv("MASON")
+if not mason then
+  return
+end
+local jdtls_install_location = mason .. "/packages/jdtls"
 local equinox_launcher_version = "1.6.700.v20231214-2017"
 local os_name = "linux"
 local root_dir = require("jdtls.setup").find_root({ ".git", "mvnw", "gradlew" })
