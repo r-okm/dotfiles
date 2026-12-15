@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797230441069,
+  "lastUpdate": 1797302391525,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5177,6 +5177,37 @@ window.BENCHMARK_DATA = {
             "range": "0.6",
             "unit": "ms",
             "extra": "min: 4.3ms, max: 4.9ms, median: 4.3ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "2e63ef32b471349d935f71217043423d9805108b",
+          "message": "nvim: pin yaml-language-server to 1.25.0\n\nyaml-language-server 2.0.0 imports vscode-languageserver-protocol at\nruntime (out/src/languageservice/services/yamlRename.js) without\ndeclaring it in its dependencies. npm hoists it from\nvscode-languageserver, so it happens to resolve there, but pnpm's\nisolated layout does not, and the server exits with ERR_MODULE_NOT_FOUND\non start. main upstream still has the import without the dependency, and\nno issue reports it yet. Go back to 1.25.0, the latest 1.x, until it is\nfixed.",
+          "timestamp": "2026-12-15T11:30:03+09:00",
+          "tree_id": "b1fff135fd21e7857764d364bb695150210587a5",
+          "url": "https://github.com/r-okm/dotfiles/commit/2e63ef32b471349d935f71217043423d9805108b"
+        },
+        "date": 1797302390761,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 10.5,
+            "range": "0.5",
+            "unit": "ms",
+            "extra": "min: 10.3ms, max: 10.8ms, median: 10.5ms (10 runs)"
           }
         ]
       }
