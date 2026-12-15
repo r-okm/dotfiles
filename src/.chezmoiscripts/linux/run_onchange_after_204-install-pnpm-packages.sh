@@ -17,7 +17,7 @@ packages=(
   'dockerfile-language-server-nodejs@0.15.0'
   'pyright@1.1.414'
   'vscode-langservers-extracted@4.10.0'
-  'yaml-language-server@2.0.0'
+  'yaml-language-server@1.25.0'
 )
 
 main() {
