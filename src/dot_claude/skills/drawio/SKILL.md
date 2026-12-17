@@ -232,10 +232,8 @@ WSL2 では Windows の実行ファイルを呼ぶ。例：`"/mnt/c/Program File
 |-------------|---------|
 | macOS | `open <file>` |
 | Linux（ネイティブ） | `xdg-open <file>` |
-| WSL2 | `cmd.exe /c start "" "$(wslpath -w <file>)"` |
+| WSL2 | `xdg-open <file>`（`~/.local/bin/xdg-open` が Windows 側の既定のアプリに渡す） |
 | Windows | `start <file>` |
-
-WSL2 では、`cmd.exe` が `/mnt/c/...` を解決できないので、`wslpath -w` でパスを Windows のパスに変える。空の `""` は、`start` がファイル名をウィンドウタイトルとして読むのを防ぐ。
 
 ## ファイル名の付け方
 

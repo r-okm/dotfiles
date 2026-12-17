@@ -528,10 +528,15 @@ function completionHtml(): string {
 // ブラウザ起動（失敗してもサーバは続行）
 // ---------------------------------------------------------------------------
 function tryOpenBrowser(url: string): void {
-  const cmd =
-    process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer.exe" : "xdg-open";
+  // explorer.exe は "=" を含む URL を開けずドキュメントフォルダを開くので使わない
+  const [cmd, args]: [string, string[]] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]]
+        : ["xdg-open", [url]];
   try {
-    const child = spawn(cmd, [url], { detached: true, stdio: "ignore" });
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
     child.on("error", (err) => {
       console.error(
         `review_wizard: ブラウザの自動起動に失敗しました。手動で開いてください: ${url}（${err.message}）`,

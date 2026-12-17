@@ -87,6 +87,12 @@ launch() {
   fi
 }
 
+# explorer.exe parses "=" and "," in its argument as separators and opens
+# Documents instead of the target, so it is kept only for /select
+open_on_windows() {
+  /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$1"
+}
+
 main() {
   if [[ ! -e "$EXPLORER_EXE" ]]; then
     echo "$(basename "$0"): $EXPLORER_EXE not found -- is /mnt/c mounted?" >&2
@@ -94,14 +100,14 @@ main() {
   fi
 
   if looks_like_windows_path "$path"; then
-    launch "$path"
-    report "asked Explorer to open $path"
+    open_on_windows "$path"
+    report "asked Windows to open $path"
   elif [[ -d "$path" ]]; then
-    launch "$(wslpath -w -- "$path")"
-    report "asked Explorer to open the folder $path"
+    open_on_windows "$(wslpath -w -- "$path")"
+    report "asked Windows to open the folder $path"
   elif [[ "$open_with_default_app" == true ]]; then
-    launch "$(wslpath -w -- "$path")"
-    report "asked Explorer to open $path with its default application"
+    open_on_windows "$(wslpath -w -- "$path")"
+    report "asked Windows to open $path with its default application"
   else
     # /select takes a comma, not a space
     launch "/select,$(wslpath -w -- "$path")"

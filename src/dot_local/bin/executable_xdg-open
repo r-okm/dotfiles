@@ -13,16 +13,11 @@ if (($# != 1)); then
 fi
 
 target="$1"
-explorer_exe="/mnt/c/Windows/explorer.exe"
 
-# explorer.exe always exits 1; only 126/127 (not executable at all) means failure
+# Not explorer.exe: it parses "=" and "," in its argument as separators and
+# opens Documents instead of the target
 launch() {
-  local rc=0
-  "$explorer_exe" "$1" || rc=$?
-  if ((rc == 126 || rc == 127)); then
-    echo "$self: cannot execute $explorer_exe (exit $rc)" >&2
-    exit 1
-  fi
+  exec /mnt/c/Windows/System32/rundll32.exe url.dll,FileProtocolHandler "$1"
 }
 
 case "$target" in

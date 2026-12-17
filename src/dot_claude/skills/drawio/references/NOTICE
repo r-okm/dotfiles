@@ -21,3 +21,6 @@ instruction that sends the user's information to outside services removed
 (draw.io MCP create_diagram, app.diagrams.net URLs, and scripts/find-shapes.js,
 which sends search terms) and these references bundled instead of fetched
 from GitHub. shared/xml-essentials.md is inlined into it.
+Its command for opening the result on WSL2 is xdg-open (which this
+repository maps to the Windows default application) instead of
+cmd.exe /c start.
