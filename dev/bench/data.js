@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797474679727,
+  "lastUpdate": 1797487517788,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5239,6 +5239,37 @@ window.BENCHMARK_DATA = {
             "range": "4.8",
             "unit": "ms",
             "extra": "min: 10.9ms, max: 15.6ms, median: 11.1ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "ed82f5496b4fad26386810f6571c1bcbbfaf9652",
+          "message": "desktop: open targets with rundll32 instead of explorer.exe on WSL\n\nexplorer.exe parses \"=\" and \",\" in its argument as separators, so a URL\nwith a query string (https://example.com/?a=1) or a folder named a=b\nopened the Documents folder instead of the target. rundll32\nurl.dll,FileProtocolHandler hands the argument to ShellExecute as is,\nand opens all of them.\n\n- xdg-open sends URLs, file:// and paths through rundll32. The special\n  case for explorer.exe always exiting 1 goes with it.\n- explorer keeps explorer.exe only for /select, which nothing else does.\n  /select still fails on a path with \"=\", quoted or not.\n- browser-ask opens the URL with rundll32 on native Windows too. Its\n  URL has no \"=\" today, so the bug had not shown there yet.\n- The drawio skill opens results with xdg-open on WSL2 instead of\n  cmd.exe /c start, as the rest of the repository does.",
+          "timestamp": "2026-12-17T14:56:22+09:00",
+          "tree_id": "561f0a9d4b1b18d57dcf64fc5035b1b432f78c96",
+          "url": "https://github.com/r-okm/dotfiles/commit/ed82f5496b4fad26386810f6571c1bcbbfaf9652"
+        },
+        "date": 1797487516566,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 9.1,
+            "range": "1.1",
+            "unit": "ms",
+            "extra": "min: 8.7ms, max: 9.7ms, median: 9.1ms (10 runs)"
           }
         ]
       }
