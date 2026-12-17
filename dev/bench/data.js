@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797302391525,
+  "lastUpdate": 1797474679727,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5208,6 +5208,37 @@ window.BENCHMARK_DATA = {
             "range": "0.5",
             "unit": "ms",
             "extra": "min: 10.3ms, max: 10.8ms, median: 10.5ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "a119d6ad0356044789028a73e0bb40e8e2339b65",
+          "message": "claude: add a full-review skill to run code-review and simplify together\n\n/full-review runs /code-review high and /simplify on the same change at\nonce, merges their findings into one numbered table with a fix-or-skip\ncall for each, and edits nothing until the user picks what to fix.\n\n- Both skills get the same target. Left to their defaults they review\n  different ranges, so without an argument the target is settled first\n  and passed to both. Flags in the argument are not forwarded, so\n  --fix or --comment cannot act before the user decides.\n- /simplify stops at listing candidates. If it applied fixes while\n  /code-review was still reading the diff, the two reviews would see\n  different code, and changes would land before the user's call.\n- The numbers stay fixed because the user answers by number\n  (\"fix 1 and 3\").",
+          "timestamp": "2026-12-17T11:21:52+09:00",
+          "tree_id": "9a06a4025996abc230b5a80b6707bfe2ec48967d",
+          "url": "https://github.com/r-okm/dotfiles/commit/a119d6ad0356044789028a73e0bb40e8e2339b65"
+        },
+        "date": 1797474679078,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 11.6,
+            "range": "4.8",
+            "unit": "ms",
+            "extra": "min: 10.9ms, max: 15.6ms, median: 11.1ms (10 runs)"
           }
         ]
       }
