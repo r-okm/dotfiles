@@ -77,10 +77,12 @@ main() {
   install_release taplo 0.10.0 "$gh/tamasfe/taplo/releases/download/{version}/taplo-linux-x86_64.gz" taplo-linux-x86_64
   install_release terraform-ls 0.39.1 'https://releases.hashicorp.com/terraform-ls/{version}/terraform-ls_{version}_linux_amd64.zip' terraform-ls
 
-  echo 'Installing clang-format...'
   local uv
   uv=$(command -v uv || echo "$HOME/.local/bin/uv")
+  echo 'Installing clang-format...'
   UV_TOOL_BIN_DIR="$BIN_DIR" "$uv" tool install 'clang-format==23.1.5'
+  echo 'Installing ruff...'
+  UV_TOOL_BIN_DIR="$BIN_DIR" "$uv" tool install 'ruff==0.17.8'
 }
 
 main
