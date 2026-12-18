@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797487517788,
+  "lastUpdate": 1797560310674,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5270,6 +5270,37 @@ window.BENCHMARK_DATA = {
             "range": "1.1",
             "unit": "ms",
             "extra": "min: 8.7ms, max: 9.7ms, median: 9.1ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "96591cb6424a8c3465174fba9e060b9a3d5494b6",
+          "message": "python: lint and format with ruff's default settings\n\nAll Python files in the repository now pass `ruff check` and\n`ruff format --check` with ruff 0.17.8 and no configuration\n(line length 88).\n\n- Safe autofixes: unused `# noqa: E402` (E402 is not in the default\n  rules), f-strings without placeholders, import order, min()/max() in\n  place of compare-and-assign, re.MULTILINE for re.M.\n- subprocess.run calls that read the return code state check=False.\n  Behavior is unchanged; it is the default.\n- `except Exception` in the herdr-ghq row builder, the prompt-edit and\n  wsl-notify entry points is deliberate (report and carry on), so\n  BLE001 is suppressed there.\n- analyze-permissions computed a wildcard prefix it never used.\n- udev-gothic-eaw keeps `glyf.keys()`: fontTools' glyf table has no\n  __iter__, so `for name in glyf` would index it with integers.",
+          "timestamp": "2026-12-18T11:01:51+09:00",
+          "tree_id": "30d0201231950b95c1ed3554ffaa7babe5f118f8",
+          "url": "https://github.com/r-okm/dotfiles/commit/96591cb6424a8c3465174fba9e060b9a3d5494b6"
+        },
+        "date": 1797560310020,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 3.7,
+            "range": "0.2",
+            "unit": "ms",
+            "extra": "min: 3.6ms, max: 3.8ms, median: 3.7ms (10 runs)"
           }
         ]
       }
