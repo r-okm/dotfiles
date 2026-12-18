@@ -10,7 +10,8 @@ local function tab_key(tab)
   return ok and key or nil
 end
 
----ビューの中なら元のタブへ戻り、外なら cmd で開いたビューへ移って更新する。
+---ビューの中なら元のタブへ戻り、外なら cmd で開いたビューへ移る。
+---DiffviewRefresh はコミットの選択とカーソル位置を失わせるので、移るだけにする。
 ---対象が違えば cmd で開き直し、開けたときだけ前のビューのタブを閉じる
 ---@param cmd string 対象を一意に表すよう、パスは展開しておく
 local function toggle_view(cmd)
@@ -25,7 +26,6 @@ local function toggle_view(cmd)
   for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
     if tab_key(tab) == key then
       vim.api.nvim_set_current_tabpage(tab)
-      vim.cmd("DiffviewRefresh")
       return
     end
   end
