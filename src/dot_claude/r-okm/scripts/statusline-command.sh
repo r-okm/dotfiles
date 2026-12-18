@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code status line, one line, pipe-separated:
-#   model + effort | context usage bar + used/total tokens | prompt cache | 5h rate-limit bar + reset time | 7d rate-limit bar + reset time
+#   model + effort | context usage bar + used tokens | prompt cache | 5h rate-limit bar + reset time | 7d rate-limit bar + reset time
 # Configured by the statusline-setup agent. Use that agent again to make further changes.
 
 input=$(cat)
@@ -8,11 +8,10 @@ input=$(cat)
 # One jq pass, since refreshInterval re-runs this every few seconds. Fields are
 # joined on US (0x1f), not a whitespace IFS character, so read keeps empty
 # fields in place. null and false become empty.
-IFS=$'\x1f' read -r model effort ctx ctx_used ctx_size five five_reset week week_reset \
+IFS=$'\x1f' read -r model effort ctx ctx_used five five_reset week week_reset \
   cache_hit cache_warm cache_at cache_resend cache_ttl session_id <<<"$(jq -r '[
     .model.display_name, .effort.level,
     .context_window.used_percentage, .context_window.total_input_tokens,
-    .context_window.context_window_size,
     .rate_limits.five_hour.used_percentage, .rate_limits.five_hour.resets_at,
     .rate_limits.seven_day.used_percentage, .rate_limits.seven_day.resets_at,
     (.prompt_cache.hit_ratio | if . == null then null else . * 100 | floor end),
@@ -106,11 +105,11 @@ if [ -n "$model" ]; then
   segments+=("$seg")
 fi
 
-# context usage bar + used/total tokens
+# context usage bar + used tokens
 if [ -n "$ctx" ]; then
   seg="${GRAY}Ctx${RESET} $(bar "$ctx")"
-  if [ -n "$ctx_used" ] && [ -n "$ctx_size" ]; then
-    seg="${seg} ${GRAY}$(kfmt "$ctx_used")/$(kfmt "$ctx_size")${RESET}"
+  if [ -n "$ctx_used" ]; then
+    seg="${seg} ${GRAY}$(kfmt "$ctx_used")${RESET}"
   fi
   segments+=("$seg")
 fi
