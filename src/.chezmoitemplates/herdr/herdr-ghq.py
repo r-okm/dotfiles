@@ -27,8 +27,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 # python -I leaves the script's directory off sys.path
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import git_worktree_core as core  # noqa: E402
-from git_worktree_herdr import (  # noqa: E402
+import git_worktree_core as core
+from git_worktree_herdr import (
     key,
     open_workspace,
     remove_worktree,
@@ -52,7 +52,13 @@ FZF_COLORS = (
 
 def run(args, cwd=None):
     proc = subprocess.run(
-        args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+        args,
+        check=False,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     return proc.stdout
 
@@ -244,7 +250,7 @@ def pick():
                     write(row)
         except BrokenPipeError:
             pass  # fzf closed before the list was complete
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # an unselectable row: main() ignores a row with an empty path
             write(f"{ERROR}! {type(e).__name__}: {e}{RESET}\t\t")
         finally:
@@ -270,7 +276,9 @@ def wait(message):
 
 def create(repo):
     try:
-        suffix = input(f"Branch suffix for {os.path.basename(repo)} (empty: wip-<epoch>): ")
+        suffix = input(
+            f"Branch suffix for {os.path.basename(repo)} (empty: wip-<epoch>): "
+        )
     except (EOFError, KeyboardInterrupt):
         return
     os.chdir(repo)
@@ -296,7 +304,9 @@ def remove(path, repo):
         updated = None
     if updated is not None:
         if not updated:
-            wait("The worktree was removed, but updating the repository printed a warning.")
+            wait(
+                "The worktree was removed, but updating the repository printed a warning."
+            )
         return
     try:
         answer = input("Remove anyway, discarding them? [y/N] ")

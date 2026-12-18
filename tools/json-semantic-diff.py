@@ -27,7 +27,7 @@ def strip_jsonc(text):
     # Only whole-line comments are stripped: a // inside a string literal
     # (a URL, a Windows path) must survive, and these files keep their
     # comments on their own lines.
-    text = re.sub(r"^\s*//.*$", "", text, flags=re.M)
+    text = re.sub(r"^\s*//.*$", "", text, flags=re.MULTILINE)
     return re.sub(r",(\s*[}\]])", r"\1", text)
 
 
@@ -42,10 +42,14 @@ def load_rev(rev, path):
     try:
         blob = subprocess.run(
             ["git", "show", f"{rev}:{path}"],
-            check=True, capture_output=True, text=True,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout
     except subprocess.CalledProcessError as e:
-        sys.exit(f"json-semantic-diff: git show {rev}:{path} failed: {e.stderr.strip()}")
+        sys.exit(
+            f"json-semantic-diff: git show {rev}:{path} failed: {e.stderr.strip()}"
+        )
     return json.loads(strip_jsonc(blob.lstrip("﻿")))
 
 
@@ -122,14 +126,18 @@ def subtract(items, other):
 def main():
     parser = argparse.ArgumentParser(
         description="Diff two JSON documents by meaning, ignoring key order "
-                    "and reporting reordered arrays as a single line.",
+        "and reporting reordered arrays as a single line.",
     )
     parser.add_argument(
-        "paths", nargs="+", metavar="PATH",
+        "paths",
+        nargs="+",
+        metavar="PATH",
         help="one file to compare against its committed version, or two files",
     )
     parser.add_argument(
-        "--rev", default="HEAD", metavar="REV",
+        "--rev",
+        default="HEAD",
+        metavar="REV",
         help="git revision to compare a single file against (default: HEAD)",
     )
     args = parser.parse_args()

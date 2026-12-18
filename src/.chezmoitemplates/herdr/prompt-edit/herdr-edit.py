@@ -51,7 +51,12 @@ class HerdrError(Exception):
 
 def herdr(*args, check=True):
     proc = subprocess.run(
-        ["herdr", *args], capture_output=True, text=True, encoding="utf-8", errors="replace"
+        ["herdr", *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if check and proc.returncode != 0:
         detail = proc.stderr.strip() or proc.stdout.strip()
@@ -86,18 +91,44 @@ def open_editor(target):
     if not pane.get("agent"):
         return
     open_args = [
-        "plugin", "pane", "open", "--plugin", PLUGIN_ID, "--entrypoint", "editor",
-        "--placement", "split", "--target-pane", target, "--direction", "down", "--focus",
-        "--env", f"HERDR_EDIT_TARGET={target}", "--env", f"HERDR_EDIT_CWD={pane.get('cwd') or ''}",
+        "plugin",
+        "pane",
+        "open",
+        "--plugin",
+        PLUGIN_ID,
+        "--entrypoint",
+        "editor",
+        "--placement",
+        "split",
+        "--target-pane",
+        target,
+        "--direction",
+        "down",
+        "--focus",
+        "--env",
+        f"HERDR_EDIT_TARGET={target}",
+        "--env",
+        f"HERDR_EDIT_CWD={pane.get('cwd') or ''}",
     ]
     opened = herdr(*open_args, check=False)
     if error_code(opened) == "plugin_not_found":
         herdr("plugin", "link", str(Path(__file__).resolve().parent))
         opened = herdr(*open_args, check=False)
     if opened.returncode != 0:
-        raise HerdrError(f"herdr plugin pane open failed: {opened.stderr.strip() or opened.stdout.strip()}")
+        raise HerdrError(
+            f"herdr plugin pane open failed: {opened.stderr.strip() or opened.stdout.strip()}"
+        )
     editor = json.loads(opened.stdout)["result"]["plugin_pane"]["pane"]["pane_id"]
-    herdr("pane", "resize", "--pane", editor, "--direction", "down", "--amount", SHRINK_EDITOR)
+    herdr(
+        "pane",
+        "resize",
+        "--pane",
+        editor,
+        "--direction",
+        "down",
+        "--amount",
+        SHRINK_EDITOR,
+    )
 
 
 def enter_cwd():
@@ -116,7 +147,12 @@ def edit():
     directory.mkdir(parents=True, exist_ok=True)
     draft = directory / "draft.md"
     # :cq は 0 以外で終わる。そのときは送らずに下書きを残す
-    cancelled = subprocess.run(["nvim", "-u", str(nvim_init()), str(draft)]).returncode != 0
+    cancelled = (
+        subprocess.run(
+            ["nvim", "-u", str(nvim_init()), str(draft)], check=False
+        ).returncode
+        != 0
+    )
     if not cancelled and draft.exists():
         # Windows の nvim は CRLF で保存する。CR が Enter として届くと 1 行目だけ送信されてしまう。
         text = draft.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
@@ -130,7 +166,7 @@ def edit():
 def run_edit():
     try:
         edit()
-    except Exception as e:  # ペインが閉じるとトレースバックも消える
+    except Exception as e:  # noqa: BLE001  ペインが閉じるとトレースバックも消える
         draft = draft_dir() / "draft.md"
         print(f"{type(e).__name__}: {e}")
         if draft.exists():
@@ -142,13 +178,22 @@ def run_launcher(target):
     try:
         open_editor(target)
     except Exception as e:  # type = "shell" のコマンドには出力先の端末がない
-        herdr("notification", "show", "prompt-edit failed", "--body", str(e)[:500], check=False)
+        herdr(
+            "notification",
+            "show",
+            "prompt-edit failed",
+            "--body",
+            str(e)[:500],
+            check=False,
+        )
         raise
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--target", help="pane to send the prompt to (default: HERDR_ACTIVE_PANE_ID)")
+    parser.add_argument(
+        "--target", help="pane to send the prompt to (default: HERDR_ACTIVE_PANE_ID)"
+    )
     parser.add_argument("--edit", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.edit:

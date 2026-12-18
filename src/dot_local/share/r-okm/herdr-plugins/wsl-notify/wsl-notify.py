@@ -35,7 +35,10 @@ EVENT_TEXT = {"blocked": "needs attention", "done": "finished"}
 # herdr のペイン ID("w1:p3"、"wK:pP" など)。URI はどのアプリからでも開けるので、形を確かめる
 PANE_ID = re.compile(r"w[0-9A-Za-z]+:p[0-9A-Za-z]+")
 EPOCH = re.compile(r"[0-9]+")
-LOG = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "herdr-wsl-notify.log"
+LOG = (
+    Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    / "herdr-wsl-notify.log"
+)
 
 
 def herdr_bin() -> str:
@@ -55,11 +58,15 @@ class HerdrError(Exception):
 
 def herdr(*args: str) -> dict:
     # 失敗すると終了コード 1 で、stderr に {"error": {"code", "message"}} を書く
-    proc = subprocess.run([herdr_bin(), *args], capture_output=True, text=True)
+    proc = subprocess.run(
+        [herdr_bin(), *args], check=False, capture_output=True, text=True
+    )
     try:
         response = json.loads(proc.stdout if proc.returncode == 0 else proc.stderr)
     except json.JSONDecodeError:
-        raise RuntimeError(f"herdr {' '.join(args)} exited with {proc.returncode}: {proc.stderr}")
+        raise RuntimeError(
+            f"herdr {' '.join(args)} exited with {proc.returncode}: {proc.stderr}"
+        )
     if "error" in response:
         raise HerdrError(response["error"]["code"], response["error"]["message"])
     return response["result"]
@@ -67,11 +74,23 @@ def herdr(*args: str) -> dict:
 
 def powershell(script: str, *args: str) -> None:
     win_path = subprocess.run(
-        ["wslpath", "-w", str(HERE / script)], check=True, capture_output=True, text=True
+        ["wslpath", "-w", str(HERE / script)],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
     result = subprocess.run(
-        [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-         "-File", win_path, *args],
+        [
+            POWERSHELL,
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            win_path,
+            *args,
+        ],
+        check=False,
         capture_output=True,
     )
     if result.returncode != 0:
@@ -87,7 +106,12 @@ def notify(event: dict) -> None:
     agent = get_agent(pane_id)
     if agent is None or agent["agent_status"] != status:
         return
-    label = event.get("display_agent") or event.get("agent") or agent.get("agent") or "agent"
+    label = (
+        event.get("display_agent")
+        or event.get("agent")
+        or agent.get("agent")
+        or "agent"
+    )
     # herdr 本体と同じく、herdr のタブが前面にあるときは出さない
     toast(pane_id, agent, f"{label} {EVENT_TEXT[status]}", pane_id, quiet_if_front=True)
 
@@ -103,8 +127,13 @@ def cache_expiring(pane_id: str, expires_at: str) -> None:
     minutes = -(-left // 60)  # statusline の表示と同じく切り上げ
     # 終了の通知と別のタグにして、同じペインの "finished" のトーストを置き換えない。
     # キャッシュが切れたら内容が古くなるので、その時刻にアクションセンターから消す。
-    toast(pane_id, agent, f"{label} prompt cache cold in {minutes}m", f"cache:{pane_id}",
-          expires=int(expires_at))
+    toast(
+        pane_id,
+        agent,
+        f"{label} prompt cache cold in {minutes}m",
+        f"cache:{pane_id}",
+        expires=int(expires_at),
+    )
 
 
 def get_agent(pane_id: str) -> dict | None:
@@ -138,7 +167,9 @@ def toast(pane_id: str, agent: dict, title: str, tag: str, **options) -> None:
 
 
 def focus(uri: str) -> None:
-    pane_id = urllib.parse.parse_qs(urllib.parse.urlsplit(uri).query).get("pane", [""])[0]
+    pane_id = urllib.parse.parse_qs(urllib.parse.urlsplit(uri).query).get("pane", [""])[
+        0
+    ]
     if not PANE_ID.fullmatch(pane_id):
         raise ValueError(f"not a herdr pane id: {pane_id!r}")
     try:
@@ -154,10 +185,12 @@ def focus(uri: str) -> None:
 def run_logged(fn, *args) -> None:
     try:
         fn(*args)
-    except Exception:
+    except Exception:  # noqa: BLE001
         LOG.parent.mkdir(parents=True, exist_ok=True)
         with LOG.open("a") as f:
-            f.write(f"{time.strftime('%F %T')} {fn.__name__} {args!r}\n{traceback.format_exc()}")
+            f.write(
+                f"{time.strftime('%F %T')} {fn.__name__} {args!r}\n{traceback.format_exc()}"
+            )
 
 
 def run_detached(fn, *args) -> None:
@@ -183,15 +216,21 @@ def main() -> None:
         data = event.get("data", event)
         if data.get("agent_status") in EVENT_TEXT:
             run_detached(notify, data)
-    elif (command == "cache-expiring" and len(sys.argv) == 4
-          and PANE_ID.fullmatch(sys.argv[2]) and EPOCH.fullmatch(sys.argv[3])):
+    elif (
+        command == "cache-expiring"
+        and len(sys.argv) == 4
+        and PANE_ID.fullmatch(sys.argv[2])
+        and EPOCH.fullmatch(sys.argv[3])
+    ):
         # statusline を待たせない
         run_detached(cache_expiring, *sys.argv[2:])
     elif command == "focus" and len(sys.argv) == 3:
         # 切り離さない。前面を取る権利は、トーストのクリックで起動された wsl.exe の側にある
         run_logged(focus, sys.argv[2])
     else:
-        sys.exit("usage: wsl-notify.py notify | cache-expiring <pane_id> <expires_at> | focus <uri>")
+        sys.exit(
+            "usage: wsl-notify.py notify | cache-expiring <pane_id> <expires_at> | focus <uri>"
+        )
 
 
 if __name__ == "__main__":

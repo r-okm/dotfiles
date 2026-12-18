@@ -8,16 +8,24 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 
-
 LOG_DIR = os.path.expanduser("~/.claude/r-okm/logs")
 PERMISSION_LOG = os.path.join(LOG_DIR, "permission-requests.jsonl")
 SETTINGS_FILE = os.path.expanduser("~/.claude/settings.json")
 HOME_DIR = os.path.expanduser("~")
 LAST_ANALYSIS_FILE = os.path.join(LOG_DIR, "last-analysis-timestamp")
 
-_INTERPRETERS = frozenset({
-    "python3", "python", "node", "ruby", "perl", "bash", "sh", "zsh",
-})
+_INTERPRETERS = frozenset(
+    {
+        "python3",
+        "python",
+        "node",
+        "ruby",
+        "perl",
+        "bash",
+        "sh",
+        "zsh",
+    }
+)
 
 _ALWAYS_PROMPT_TOOLS = frozenset({"AskUserQuestion", "ExitPlanMode"})
 
@@ -146,10 +154,12 @@ def extract_suggestions(entries):
                     if key not in timestamps:
                         timestamps[key] = {"first_seen": ts, "last_seen": ts}
                     else:
-                        if ts < timestamps[key]["first_seen"]:
-                            timestamps[key]["first_seen"] = ts
-                        if ts > timestamps[key]["last_seen"]:
-                            timestamps[key]["last_seen"] = ts
+                        timestamps[key]["first_seen"] = min(
+                            timestamps[key]["first_seen"], ts
+                        )
+                        timestamps[key]["last_seen"] = max(
+                            timestamps[key]["last_seen"], ts
+                        )
                 if rule_content:
                     rule_content_map[(behavior, tool_name)].add(rule_content)
 
@@ -183,11 +193,11 @@ def extract_unsuggested(entries):
         mode = entry.get("permission_mode") or "unknown"
         g["permission_modes"][mode] = g["permission_modes"].get(mode, 0) + 1
         if len(g["examples"]) < 3:
-            g["examples"].append(format_tool_summary(entry.get("tool_input_summary")) or "")
-        if ts < g["first_seen"]:
-            g["first_seen"] = ts
-        if ts > g["last_seen"]:
-            g["last_seen"] = ts
+            g["examples"].append(
+                format_tool_summary(entry.get("tool_input_summary")) or ""
+            )
+        g["first_seen"] = min(g["first_seen"], ts)
+        g["last_seen"] = max(g["last_seen"], ts)
     return sorted(groups.values(), key=lambda g: (-g["count"], g["tool_name"]))
 
 
@@ -207,8 +217,8 @@ def find_wildcard_groups(rule_contents):
     prefix_to_rules = defaultdict(set)
     for rc in rule_contents:
         for i, ch in enumerate(rc):
-            if ch in ('/', ' '):
-                prefix = rc[:i + 1]
+            if ch in ("/", " "):
+                prefix = rc[: i + 1]
                 prefix_to_rules[prefix].add(rc)
 
     # Keep only prefixes covering 2+ rules
@@ -266,7 +276,7 @@ def _parse_rule(rule_str):
     """Parse 'ToolName(content)' into (tool_name, content). Returns (rule_str, '') if no parens."""
     paren = rule_str.find("(")
     if paren != -1 and rule_str.endswith(")"):
-        return rule_str[:paren], rule_str[paren + 1:-1]
+        return rule_str[:paren], rule_str[paren + 1 : -1]
     return rule_str, ""
 
 
@@ -279,7 +289,7 @@ def _dedup_subsumed_wildcards(output_rules):
         if paren == -1 or not rule.endswith(")"):
             continue
         tn = rule[:paren]
-        content = rule[paren + 1:-1]
+        content = rule[paren + 1 : -1]
         if content.endswith("*"):
             tool_wildcards[tn].append(content)
 
@@ -288,7 +298,7 @@ def _dedup_subsumed_wildcards(output_rules):
         wildcards.sort(key=len)  # broadest (shortest prefix) first
         for i, w1 in enumerate(wildcards):
             p1 = w1[:-1]  # strip trailing *
-            for w2 in wildcards[i + 1:]:
+            for w2 in wildcards[i + 1 :]:
                 p2 = w2[:-1]
                 if p2.startswith(p1):
                     subsumed.add(build_rule_string(tn, w2))
@@ -308,7 +318,7 @@ def build_wildcard_groups_for_rules(rule_strs):
         paren = rule_str.find("(")
         if paren != -1 and rule_str.endswith(")"):
             tool_name = rule_str[:paren]
-            rc = rule_str[paren + 1:-1]
+            rc = rule_str[paren + 1 : -1]
             if rc:
                 rc_map[tool_name].add(rc)
         else:
@@ -322,12 +332,14 @@ def build_wildcard_groups_for_rules(rule_strs):
         for wildcard, covered in groups:
             wc_rule = build_rule_string(tool_name, wildcard)
             output_rules.add(wc_rule)
-            wildcard_details.append({
-                "wildcard_rule": wc_rule,
-                "covers": sorted(covered),
-                "count": len(covered),
-                "risk_level": assess_wildcard_risk(wildcard),
-            })
+            wildcard_details.append(
+                {
+                    "wildcard_rule": wc_rule,
+                    "covers": sorted(covered),
+                    "count": len(covered),
+                    "risk_level": assess_wildcard_risk(wildcard),
+                }
+            )
             for rc in covered:
                 covered_rules.add(build_rule_string(tool_name, rc))
 
@@ -355,15 +367,20 @@ def analyze_mode_a(entries, top_n, output_mode):
     for (behavior, rule_str), count in counter.most_common(top_n):
         status = check_status(rule_str, allow_rules, deny_rules)
         ts = timestamps.get((behavior, rule_str), {})
-        results.append({
-            "behavior": behavior,
-            "rule": rule_str,
-            "count": count,
-            "status": status,
-            "actual_inputs": [format_tool_summary(s) for s in examples.get((behavior, rule_str), [])],
-            "first_seen": ts.get("first_seen", ""),
-            "last_seen": ts.get("last_seen", ""),
-        })
+        results.append(
+            {
+                "behavior": behavior,
+                "rule": rule_str,
+                "count": count,
+                "status": status,
+                "actual_inputs": [
+                    format_tool_summary(s)
+                    for s in examples.get((behavior, rule_str), [])
+                ],
+                "first_seen": ts.get("first_seen", ""),
+                "last_seen": ts.get("last_seen", ""),
+            }
+        )
 
     if output_mode == "json":
         # Rich JSON for LLM analysis
@@ -373,19 +390,20 @@ def analyze_mode_a(entries, top_n, output_mode):
         for (behavior, tool_name), rcs in rule_content_map.items():
             groups = find_wildcard_groups(list(rcs))
             for wildcard, covered in groups:
-                all_wc.append({
-                    "wildcard_rule": build_rule_string(tool_name, wildcard),
-                    "behavior": behavior,
-                    "covers": sorted(covered),
-                    "count": len(covered),
-                    "risk_level": assess_wildcard_risk(wildcard),
-                })
+                all_wc.append(
+                    {
+                        "wildcard_rule": build_rule_string(tool_name, wildcard),
+                        "behavior": behavior,
+                        "covers": sorted(covered),
+                        "count": len(covered),
+                        "risk_level": assess_wildcard_risk(wildcard),
+                    }
+                )
 
         # Build coverage map: rule_str -> list of wildcard rules that cover it
         coverage_map = defaultdict(list)
         for wc in all_wc:
-            tn, wc_content = _parse_rule(wc["wildcard_rule"])
-            wc_prefix = wc_content.rstrip("*")
+            tn, _ = _parse_rule(wc["wildcard_rule"])
             for rc in wc["covers"]:
                 coverage_map[build_rule_string(tn, rc)].append(wc["wildcard_rule"])
 
@@ -419,8 +437,11 @@ def analyze_mode_a(entries, top_n, output_mode):
 
     if output_mode == "settings":
         # Flat array for settings.json (NEW + allow only, wildcards applied)
-        new_allow_rules = [r["rule"] for r in results
-                           if r["status"] == "NEW" and r["behavior"] == "allow"]
+        new_allow_rules = [
+            r["rule"]
+            for r in results
+            if r["status"] == "NEW" and r["behavior"] == "allow"
+        ]
         output_rules, _ = build_wildcard_groups_for_rules(new_allow_rules)
         print(json.dumps(sorted(output_rules), indent=2))
         return
@@ -445,10 +466,11 @@ def analyze_mode_a(entries, top_n, output_mode):
             f"  {r['count']:>5}  {r['behavior']:<6}  {rule_disp:<{max_rule}}  {r['status']}"
         )
 
-    new_allow = [r["rule"] for r in results
-                 if r["status"] == "NEW" and r["behavior"] == "allow"]
+    new_allow = [
+        r["rule"] for r in results if r["status"] == "NEW" and r["behavior"] == "allow"
+    ]
     if new_allow:
-        print(f"\nSuggested allow additions (use --settings for copy-paste format):")
+        print("\nSuggested allow additions (use --settings for copy-paste format):")
         print("-" * 50)
         for rule in new_allow:
             print(f'  "{rule}"')
@@ -461,7 +483,7 @@ def analyze_mode_a(entries, top_n, output_mode):
             all_wildcard_groups.append((behavior, tool_name, wildcard, covered))
 
     if all_wildcard_groups:
-        print(f"\nSuggested wildcard rules:")
+        print("\nSuggested wildcard rules:")
         print("-" * 50)
         for behavior, tool_name, wildcard, covered in all_wildcard_groups:
             wc_rule = build_rule_string(tool_name, wildcard)
@@ -472,10 +494,12 @@ def analyze_mode_a(entries, top_n, output_mode):
                 print(f"    - {rc}")
 
     if unsuggested:
-        print(f"\nPrompts without a rule suggestion (not fixable by allow rules):")
+        print("\nPrompts without a rule suggestion (not fixable by allow rules):")
         print("-" * 50)
         for g in unsuggested:
-            modes = ",".join(f"{m}={n}" for m, n in sorted(g["permission_modes"].items()))
+            modes = ",".join(
+                f"{m}={n}" for m, n in sorted(g["permission_modes"].items())
+            )
             print(f"  {g['count']:>5}  {g['tool_name']:<16} [{modes}]")
             for ex in g["examples"]:
                 ex_disp = ex.replace("\n", " ")
@@ -500,23 +524,32 @@ def main():
     )
     filter_group = parser.add_mutually_exclusive_group()
     filter_group.add_argument("--since", help="Filter from date (YYYY-MM-DD)")
-    filter_group.add_argument("--all", action="store_true",
-                              help="Analyze all logs (ignore last analysis timestamp)")
+    filter_group.add_argument(
+        "--all",
+        action="store_true",
+        help="Analyze all logs (ignore last analysis timestamp)",
+    )
     parser.add_argument("--top", type=int, default=20, help="Top N (default: 20)")
     parser.add_argument("--full", action="store_true", help=argparse.SUPPRESS)
     output_group = parser.add_mutually_exclusive_group()
-    output_group.add_argument("--json", action="store_true",
-                              help="Rich JSON output for LLM analysis")
-    output_group.add_argument("--settings", action="store_true",
-                              help="Flat JSON array for settings.json permissions.allow")
+    output_group.add_argument(
+        "--json", action="store_true", help="Rich JSON output for LLM analysis"
+    )
+    output_group.add_argument(
+        "--settings",
+        action="store_true",
+        help="Flat JSON array for settings.json permissions.allow",
+    )
     args = parser.parse_args()
 
     if args.full:
         tool_use_log = os.path.join(LOG_DIR, "tool-use.jsonl")
         if not os.path.exists(tool_use_log):
             print("Error: tool-use.jsonl not found.", file=sys.stderr)
-            print("Mode B requires the PreToolUse hook (log-tool-use.sh).",
-                  file=sys.stderr)
+            print(
+                "Mode B requires the PreToolUse hook (log-tool-use.sh).",
+                file=sys.stderr,
+            )
             sys.exit(1)
         print("Mode B (--full) is not yet implemented.", file=sys.stderr)
         sys.exit(1)
@@ -534,7 +567,7 @@ def main():
         except ValueError:
             print(f"Error: Invalid date: {args.since} (YYYY-MM-DD)", file=sys.stderr)
             sys.exit(1)
-    elif (last_ts := read_last_analysis_timestamp()):
+    elif last_ts := read_last_analysis_timestamp():
         since = last_ts
 
     entries = load_permission_requests(since=since)

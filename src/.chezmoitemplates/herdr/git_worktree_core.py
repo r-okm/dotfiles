@@ -139,6 +139,7 @@ def git(*args, cwd=None, check=True):
     """Run git and return its stdout."""
     proc = subprocess.run(
         ["git", *args],
+        check=False,
         cwd=cwd,
         stdout=subprocess.PIPE,
         text=True,
@@ -154,7 +155,9 @@ def git_to_stderr(*args, cwd=None):
     """Run git with its stdout sent to stderr, keeping stdout for results."""
     sys.stdout.flush()
     sys.stderr.flush()
-    return subprocess.run(["git", *args], cwd=cwd, stdout=sys.stderr).returncode
+    return subprocess.run(
+        ["git", *args], check=False, cwd=cwd, stdout=sys.stderr
+    ).returncode
 
 
 @cache
@@ -217,22 +220,38 @@ def check_removable(worktree_dir):
     """Fail when removing the worktree would lose work: changes, untracked files,
     or commits only its detached HEAD reaches."""
     changes = git(
-        "-C", worktree_dir, "status", "--porcelain",
-        "--ignore-submodules=none", "--untracked-files=normal",
+        "-C",
+        worktree_dir,
+        "status",
+        "--porcelain",
+        "--ignore-submodules=none",
+        "--untracked-files=normal",
     )
     if changes:
         log(f"Error: {worktree_dir} has uncommitted changes or untracked files")
         fail("Commit or discard them, or pass -f/--force to remove anyway")
 
     # A detached HEAD is the only ref to its commits, and it goes with the worktree
-    on_branch = subprocess.run(
-        ["git", "-C", worktree_dir, "symbolic-ref", "-q", "HEAD"],
-        stdout=subprocess.DEVNULL,
-    ).returncode == 0
+    on_branch = (
+        subprocess.run(
+            ["git", "-C", worktree_dir, "symbolic-ref", "-q", "HEAD"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+        ).returncode
+        == 0
+    )
     if not on_branch:
         unreachable = git(
-            "-C", worktree_dir, "rev-list", "-n", "1", "HEAD",
-            "--not", "--branches", "--tags", "--remotes",
+            "-C",
+            worktree_dir,
+            "rev-list",
+            "-n",
+            "1",
+            "HEAD",
+            "--not",
+            "--branches",
+            "--tags",
+            "--remotes",
         )
         if unreachable:
             log(f"Error: {worktree_dir} has a detached HEAD with commits on no branch")
@@ -253,7 +272,10 @@ def remove_worktree(worktree_name, force, install=True):
     # still be unregistered.
     remove_args = []
     if force or os.path.isdir(
-        os.path.join(git("-C", worktree_dir, "rev-parse", "--absolute-git-dir").strip(), "modules")
+        os.path.join(
+            git("-C", worktree_dir, "rev-parse", "--absolute-git-dir").strip(),
+            "modules",
+        )
     ):
         remove_args.append("--force")
 
@@ -271,15 +293,25 @@ def pr_head_contains(root, pr, tip):
     head = pr.get("headRefOid")
     if not head:
         return False
-    if subprocess.run(
-        ["git", "-C", root, "cat-file", "-e", head + "^{commit}"], stderr=subprocess.DEVNULL
-    ).returncode != 0 and git_to_stderr(
-        "-C", root, "fetch", "-q", "origin", f"refs/pull/{pr['number']}/head"
-    ) != 0:
+    if (
+        subprocess.run(
+            ["git", "-C", root, "cat-file", "-e", head + "^{commit}"],
+            check=False,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        != 0
+        and git_to_stderr(
+            "-C", root, "fetch", "-q", "origin", f"refs/pull/{pr['number']}/head"
+        )
+        != 0
+    ):
         return False
-    return subprocess.run(
-        ["git", "-C", root, "merge-base", "--is-ancestor", tip, head]
-    ).returncode == 0
+    return (
+        subprocess.run(
+            ["git", "-C", root, "merge-base", "--is-ancestor", tip, head], check=False
+        ).returncode
+        == 0
+    )
 
 
 def delete_merged_branch(branch):
@@ -293,21 +325,39 @@ def delete_merged_branch(branch):
     root = get_repo_root()
     try:
         proc = subprocess.run(
-            [gh, "pr", "list", "--state", "merged", "--head", branch,
-             "--json", "number,headRefOid"],
-            cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            [
+                gh,
+                "pr",
+                "list",
+                "--state",
+                "merged",
+                "--head",
+                branch,
+                "--json",
+                "number,headRefOid",
+            ],
+            check=False,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         prs = json.loads(proc.stdout) if proc.returncode == 0 else []
     except (OSError, ValueError):
         return True
-    tip = git("-C", root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False).strip()
+    tip = git(
+        "-C", root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False
+    ).strip()
     if not prs or not tip:
         return True
     merged = next((pr for pr in prs if pr.get("headRefOid") == tip), None) or next(
         (pr for pr in prs if pr_head_contains(root, pr, tip)), None
     )
     if merged is None:
-        log(f"Keeping branch {branch}: merged PR #{prs[0]['number']} does not contain its tip")
+        log(
+            f"Keeping branch {branch}: merged PR #{prs[0]['number']} does not contain its tip"
+        )
         return True
     log(f"Deleting branch {branch}: PR #{merged['number']} is merged")
     if git_to_stderr("-C", root, "branch", "-D", branch) != 0:
@@ -346,9 +396,14 @@ def update_main_worktree(install=True):
         log(f"Warning: the main worktree was not moved to origin/HEAD: {reason}")
         return False
 
-    if subprocess.run(
-        ["git", "-C", root, "symbolic-ref", "-q", "HEAD"], stdout=subprocess.DEVNULL
-    ).returncode == 0:
+    if (
+        subprocess.run(
+            ["git", "-C", root, "symbolic-ref", "-q", "HEAD"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+        ).returncode
+        == 0
+    ):
         # Not a problem to report: repositories worked on in place keep their branch
         log("The main worktree has a branch checked out; it was not moved")
         return True
@@ -366,9 +421,13 @@ def update_main_worktree(install=True):
     if head == target:
         log("The main worktree is already at origin/HEAD")
         return True
-    if subprocess.run(
-        ["git", "-C", root, "merge-base", "--is-ancestor", head, target]
-    ).returncode != 0:
+    if (
+        subprocess.run(
+            ["git", "-C", root, "merge-base", "--is-ancestor", head, target],
+            check=False,
+        ).returncode
+        != 0
+    ):
         return skip("origin/HEAD is not ahead of its HEAD")
 
     lock_files = [lock for lock, _ in INSTALL_COMMANDS]
@@ -399,7 +458,9 @@ def create_symlinks(worktree_dir):
             log(f"Creating symlink: {target_link} -> {source_path}")
             try:
                 os.symlink(
-                    source_path, target_link, target_is_directory=os.path.isdir(source_path)
+                    source_path,
+                    target_link,
+                    target_is_directory=os.path.isdir(source_path),
                 )
             except OSError as e:
                 # Windows refuses symlinks without Developer Mode or admin rights
@@ -417,7 +478,12 @@ def init_submodules(worktree_dir):
 
     log("Initializing submodules...")
     status = git_to_stderr(
-        "-C", worktree_dir, "submodule", "update", "--init", "--recursive",
+        "-C",
+        worktree_dir,
+        "submodule",
+        "update",
+        "--init",
+        "--recursive",
         "--filter=blob:none",
     )
     if status != 0:
@@ -448,8 +514,11 @@ def install_dependencies(worktree_dir, lock_files=None):
         sys.stderr.flush()
         try:
             status = subprocess.run(
-                [executable, *args], cwd=worktree_dir,
-                stdin=subprocess.DEVNULL, stdout=sys.stderr,
+                [executable, *args],
+                check=False,
+                cwd=worktree_dir,
+                stdin=subprocess.DEVNULL,
+                stdout=sys.stderr,
             ).returncode
         except OSError as e:
             log(f"Warning: {command} failed: {e}")
@@ -493,7 +562,17 @@ def create_worktree(branch, start_point=None, install=True):
 def resolve_branch_from_pr(pr_number):
     try:
         proc = subprocess.run(
-            ["gh", "pr", "view", pr_number, "--json", "headRefName", "--jq", ".headRefName"],
+            [
+                "gh",
+                "pr",
+                "view",
+                pr_number,
+                "--json",
+                "headRefName",
+                "--jq",
+                ".headRefName",
+            ],
+            check=False,
             stdout=subprocess.PIPE,
             text=True,
             encoding="utf-8",
@@ -573,7 +652,9 @@ def run(argv):
 
     # -c, -l and --root may omit the target
     if not target and mode not in ("create", "list", "root", "update"):
-        log("Error: Please specify a branch name, PR number, worktree name or directory")
+        log(
+            "Error: Please specify a branch name, PR number, worktree name or directory"
+        )
         log(HELP.rstrip("\n"))
         raise Fail()
 
@@ -584,11 +665,15 @@ def run(argv):
         except OSError as e:
             fail(f"Error: {target}: {e.strerror}")
 
-    if subprocess.run(
-        ["git", "rev-parse", "--git-dir"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    ).returncode != 0:
+    if (
+        subprocess.run(
+            ["git", "rev-parse", "--git-dir"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        != 0
+    ):
         fail("Error: Not in a git repository")
 
     if mode == "branch":
@@ -606,9 +691,8 @@ def run(argv):
         remove_worktree(target, force, install)
     elif mode == "root":
         print(get_repo_root())
-    elif mode == "update":
-        if not update_main_worktree(install):
-            raise Fail()
+    elif mode == "update" and not update_main_worktree(install):
+        raise Fail()
 
 
 def main():

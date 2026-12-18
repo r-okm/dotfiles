@@ -24,7 +24,7 @@ import time
 
 # python -I leaves the script's directory off sys.path; core sits next to this file
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import git_worktree_core as core  # noqa: E402
+import git_worktree_core as core
 
 PROG = os.path.basename(sys.argv[0])
 
@@ -142,6 +142,7 @@ def herdr(*args):
     try:
         return subprocess.run(
             ["herdr", *args],
+            check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -199,7 +200,10 @@ def api_request(method, params):
         if os.name == "nt":
             return  # the default pipe name is not documented
         path = os.path.expanduser("~/.config/herdr/herdr.sock")
-    line = (json.dumps({"id": "git-worktree-herdr", "method": method, "params": params}) + "\n").encode()
+    line = (
+        json.dumps({"id": "git-worktree-herdr", "method": method, "params": params})
+        + "\n"
+    ).encode()
     if os.name == "nt":
         with open(path, "r+b", buffering=0) as pipe:
             pipe.write(line)
@@ -223,7 +227,12 @@ def group_with_repository(path):
     ids = [w["workspace_id"] for w in workspaces]
     trees = {w["workspace_id"]: w.get("worktree") or {} for w in workspaces}
     target = next(
-        (i for i in ids if trees[i].get("checkout_path") and key(trees[i]["checkout_path"]) == key(path)),
+        (
+            i
+            for i in ids
+            if trees[i].get("checkout_path")
+            and key(trees[i]["checkout_path"]) == key(path)
+        ),
         None,
     )
     repo_key = target and trees[target].get("repo_key")
@@ -237,7 +246,8 @@ def group_with_repository(path):
     group.sort(key=lambda i: bool(trees[i].get("is_linked_worktree")))
     try:
         api_request(
-            "workspace.move_block", {"workspace_ids": group, "before_workspace_id": before}
+            "workspace.move_block",
+            {"workspace_ids": group, "before_workspace_id": before},
         )
     except OSError:
         pass  # the order is cosmetic
@@ -270,7 +280,12 @@ def open_worktree(path, repo, focus):
     opened = workspaces_by_checkout()
     label = None if key(path) in opened or key(path) == key(repo) else short_label(path)
     proc = herdr(
-        "worktree", "open", "--cwd", repo, "--path", path,
+        "worktree",
+        "open",
+        "--cwd",
+        repo,
+        "--path",
+        path,
         *(("--label", label) if label else ()),
         "--focus" if focus else "--no-focus",
     )
@@ -290,7 +305,9 @@ def open_workspace(path, repo, focus):
 
 def at_shell_prompt(pane):
     """Whether the pane's shell is in the foreground, with no command, editor or agent running."""
-    info = herdr_result("pane", "process-info", "--pane", pane).get("process_info") or {}
+    info = (
+        herdr_result("pane", "process-info", "--pane", pane).get("process_info") or {}
+    )
     shell = info.get("shell_pid")
     return bool(shell) and info.get("foreground_process_group_id") == shell
 
@@ -302,7 +319,9 @@ def pane_for_claude(opened, path):
             return opened["root_pane"]["pane_id"]
         workspace = opened["workspace"]["workspace_id"]
     except (KeyError, TypeError):
-        core.fail("Error: herdr did not report the workspace it opened; Claude not started")
+        core.fail(
+            "Error: herdr did not report the workspace it opened; Claude not started"
+        )
     panes = herdr_result("pane", "list", "--workspace", workspace).get("panes") or []
     # A suspended agent leaves the shell in the foreground and keeps its state on the pane
     free = [
@@ -318,7 +337,9 @@ def pane_for_claude(opened, path):
             f"Error: workspace {workspace} has {len(free)} panes without an agent at a shell"
             f" prompt in {path}; Claude not started"
         )
-        core.fail("Start Claude there by hand, or free exactly one such pane and run this again with -o")
+        core.fail(
+            "Start Claude there by hand, or free exactly one such pane and run this again with -o"
+        )
     return free[0]
 
 
@@ -332,7 +353,12 @@ def start_claude(opened, path, prompt_file, claude_args):
     """
     pane = pane_for_claude(opened, path)
     command = " ".join(
-        ["claude", *map(shlex.quote, claude_args), "--", '"$(cat ' + shlex.quote(prompt_file) + ')"']
+        [
+            "claude",
+            *map(shlex.quote, claude_args),
+            "--",
+            '"$(cat ' + shlex.quote(prompt_file) + ')"',
+        ]
     )
     core.log(f"Starting Claude in pane {pane}")
     # A half-typed line would run joined to the command
@@ -353,14 +379,18 @@ def start_claude(opened, path, prompt_file, claude_args):
             core.log(f"Claude is working in pane {pane}")
             return
         if status == "blocked":
-            core.fail(f"Error: Claude is waiting at a dialog in pane {pane}; answer it there")
+            core.fail(
+                f"Error: Claude is waiting at a dialog in pane {pane}; answer it there"
+            )
         if status not in ("idle", "done"):
             idle_since = None
         elif idle_since is None:
             idle_since = now
         elif now - idle_since >= CLAUDE_IDLE_GRACE:
             core.log(f"Error: Claude is not working on the prompt in pane {pane}")
-            core.fail("It stopped on an error (such as an unknown model) or has already finished; look at the pane")
+            core.fail(
+                "It stopped on an error (such as an unknown model) or has already finished; look at the pane"
+            )
         time.sleep(0.3)
     core.fail(
         f"Error: Claude was not seen starting in pane {pane} within"
@@ -376,7 +406,9 @@ def remove_worktree(worktree_name, force, install=True):
     workspace = workspaces_by_checkout().get(key(path))
     if workspace and workspace == os.environ.get("HERDR_WORKSPACE_ID"):
         core.log(f"Error: {path} is open in the workspace this runs in ({workspace})")
-        core.fail("Run this from the repository's workspace, which herdr opens next to it")
+        core.fail(
+            "Run this from the repository's workspace, which herdr opens next to it"
+        )
 
     closed = True
     if workspace:
@@ -387,7 +419,9 @@ def remove_worktree(worktree_name, force, install=True):
         core.log(f"Closing herdr workspace: {workspace}")
         proc = herdr("workspace", "close", workspace)
         if proc is None or proc.returncode != 0:
-            core.log(f"Warning: could not close workspace {workspace}{error_suffix(proc)}")
+            core.log(
+                f"Warning: could not close workspace {workspace}{error_suffix(proc)}"
+            )
             closed = False
 
     return core.remove_worktree(worktree_name, force, install) and closed
@@ -472,11 +506,15 @@ def run(argv):
         core.log(HELP.rstrip("\n"))
         raise core.Fail()
 
-    if subprocess.run(
-        ["git", "rev-parse", "--git-dir"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    ).returncode != 0:
+    if (
+        subprocess.run(
+            ["git", "rev-parse", "--git-dir"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        != 0
+    ):
         core.fail("Error: Not in a git repository")
 
     if mode == "list":
@@ -493,10 +531,16 @@ def run(argv):
 
     if mode == "create" and prompt_file is not None and target:
         # -c returns an existing worktree as it is, with whatever work it holds
-        existing = core.worktree_dir_for(core.resolve_new_branch_name(target).replace("/", "-"))
+        existing = core.worktree_dir_for(
+            core.resolve_new_branch_name(target).replace("/", "-")
+        )
         if os.path.isdir(existing):
-            core.log(f"Error: {existing} already exists; Claude not started in a worktree -c did not create")
-            core.fail("To start Claude in it, use -o with the worktree name; otherwise pick another branch_suffix")
+            core.log(
+                f"Error: {existing} already exists; Claude not started in a worktree -c did not create"
+            )
+            core.fail(
+                "To start Claude in it, use -o with the worktree name; otherwise pick another branch_suffix"
+            )
 
     if mode == "branch":
         path = core.create_worktree(target, install=install)
@@ -513,7 +557,9 @@ def run(argv):
     else:
         error, opened = open_worktree(path, core.get_repo_root(), focus)
         if error:
-            core.log(f"Warning: herdr worktree open failed; no workspace opened: {error}")
+            core.log(
+                f"Warning: herdr worktree open failed; no workspace opened: {error}"
+            )
 
     try:
         if prompt_file is not None:

@@ -137,11 +137,11 @@ def rename_family(font, suffix):
 
 
 def patch(path, out_dir):
+    from fontTools.misc.transform import Transform
     from fontTools.pens.boundsPen import BoundsPen
     from fontTools.pens.recordingPen import DecomposingRecordingPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.pens.ttGlyphPen import TTGlyphPen
-    from fontTools.misc.transform import Transform
     from fontTools.ttLib import TTFont
 
     font = TTFont(path)
@@ -154,10 +154,12 @@ def patch(path, out_dir):
     full = hmtx[cmap[0x3042]][0]
     half = hmtx[cmap[0x0041]][0]
 
-    targets = {cmap[cp] for cp in TARGET_RANGE if cp in cmap and hmtx[cmap[cp]][0] == full}
+    targets = {
+        cmap[cp] for cp in TARGET_RANGE if cp in cmap and hmtx[cmap[cp]][0] == full
+    }
 
     # Shrinking a glyph in place would corrupt any composite built from it.
-    for name in glyf.keys():
+    for name in glyf.keys():  # noqa: SIM118  fontTools の glyf テーブルは反復できない
         glyph = glyf[name]
         if name not in targets and glyph.isComposite():
             for component in glyph.components:
@@ -191,9 +193,11 @@ def patch(path, out_dir):
         centre_x, centre_y = (x_min + x_max) / 2, (y_min + y_max) / 2
 
         # Keep the vertical centre fixed so the digits don't drop to the baseline.
-        transform = Transform().translate(
-            half / 2 - scale_x * centre_x, centre_y - scale_y * centre_y
-        ).scale(scale_x, scale_y)
+        transform = (
+            Transform()
+            .translate(half / 2 - scale_x * centre_x, centre_y - scale_y * centre_y)
+            .scale(scale_x, scale_y)
+        )
 
         pen = TTGlyphPen(None)
         recording.replay(TransformPen(pen, transform))
@@ -220,7 +224,9 @@ def main():
         description=__doc__.splitlines()[0],
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--version", default=UPSTREAM_VERSION, help="upstream release tag")
+    parser.add_argument(
+        "--version", default=UPSTREAM_VERSION, help="upstream release tag"
+    )
     parser.add_argument("--variant", default=VARIANT, help="font file prefix to patch")
     parser.add_argument(
         "-o", "--output", type=Path, default=OUTPUT_DIR, help="where to write the fonts"
@@ -254,7 +260,7 @@ def main():
     install_from = out_dir
     if shutil.which("wslpath"):
         windows_path = subprocess.run(
-            ["wslpath", "-w", str(out_dir)], capture_output=True, text=True
+            ["wslpath", "-w", str(out_dir)], check=False, capture_output=True, text=True
         )
         install_from = windows_path.stdout.strip() or out_dir
 
