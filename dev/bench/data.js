@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797560310674,
+  "lastUpdate": 1797591284211,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5301,6 +5301,37 @@ window.BENCHMARK_DATA = {
             "range": "0.2",
             "unit": "ms",
             "extra": "min: 3.6ms, max: 3.8ms, median: 3.7ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "56fb50ddce90085b1edadfda88b746b907cd81b4",
+          "message": "claude: drop the context window size from the status line\n\nThe status line showed \"Ctx <bar> 120k/1M\". Since Claude Code counts\nused_percentage against the auto-compact window (/autocompact, about 400K\non 1M models), the bar was measured against 400K while the denominator\nwas context_window_size, the model's full 1M window. The status line JSON\nhas no field for the auto-compact window, so the segment now shows only\nthe used tokens next to the bar.",
+          "timestamp": "2026-12-18T19:47:59+09:00",
+          "tree_id": "5409cdf52efa6de45ec3f0f826064741021b46a1",
+          "url": "https://github.com/r-okm/dotfiles/commit/56fb50ddce90085b1edadfda88b746b907cd81b4"
+        },
+        "date": 1797591283304,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 4.4,
+            "range": "0.4",
+            "unit": "ms",
+            "extra": "min: 4.2ms, max: 4.6ms, median: 4.4ms (10 runs)"
           }
         ]
       }
