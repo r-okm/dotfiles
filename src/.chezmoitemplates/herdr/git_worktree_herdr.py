@@ -243,16 +243,35 @@ def group_with_repository(path):
         pass  # the order is cosmetic
 
 
+def short_label(path):
+    """The checkout's branch without the <user.name>/ prefix that -c gives it, or
+    None when the branch has no such prefix."""
+    try:
+        branch = core.git("branch", "--show-current", cwd=path, check=False).strip()
+        user_name = core.git("config", "user.name", cwd=path, check=False).strip()
+    except OSError:  # a registered worktree whose directory is gone
+        return None
+    suffix = branch.removeprefix(f"{user_name}/")
+    return suffix if user_name and suffix not in ("", branch) else None
+
+
 def open_worktree(path, repo, focus):
     """Open (or focus) the workspace of a checkout. Return an error message or
     None, and herdr's description of what it opened (empty when it gave none).
 
     herdr also opens the repository's workspace when it is closed; it is left
     open as the place to remove worktrees from.
+
+    The sidebar shows a linked worktree's branch until the workspace has a label,
+    so a new workspace on a branch of the user's own gets its suffix as the label.
+    An open workspace keeps its label, which herdr would otherwise replace, and the
+    label does not follow a later branch switch.
     """
     opened = workspaces_by_checkout()
+    label = None if key(path) in opened or key(path) == key(repo) else short_label(path)
     proc = herdr(
         "worktree", "open", "--cwd", repo, "--path", path,
+        *(("--label", label) if label else ()),
         "--focus" if focus else "--no-focus",
     )
     if proc is None:

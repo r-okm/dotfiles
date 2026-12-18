@@ -23,6 +23,9 @@ if common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/d
   fi
   branch=$(git -C "$cwd" branch --show-current 2>/dev/null)
   [[ -n "$branch" ]] || branch=$(git -C "$cwd" rev-parse --short HEAD 2>/dev/null) # detached HEAD
+  # git-worktree-herdr -c names branches <user.name>/<suffix>; the sidebar is too narrow for both
+  user=$(git -C "$cwd" config --get user.name 2>/dev/null)
+  [[ -n "$user" && "$branch" == "$user/"?* ]] && branch=${branch#"$user/"}
 else
   repo=$(basename "$cwd")
 fi
