@@ -58,6 +58,9 @@ return {
     { "zl", mode = { "n" } },
   },
   cmd = { "DiffviewFileHistory", "DiffviewOpen" },
+  init = function()
+    util.command_abbrev("do", "DiffviewOpen")
+  end,
   config = function()
     util.keymap({ "n" }, "zh", function()
       toggle_view("DiffviewFileHistory " .. vim.fn.fnameescape(vim.fn.expand("%:p")))
@@ -79,6 +82,9 @@ return {
     local actions = require("diffview.config").actions
     require("diffview").setup({
       view = {
+        default = {
+          layout = "diff2_vertical",
+        },
         merge_tool = {
           layout = "diff3_mixed",
         },
