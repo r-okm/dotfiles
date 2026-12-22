@@ -109,7 +109,8 @@ local function start(bufnr)
           end)
           if unknown_flag then
             vim.notify(
-              CMD .. " が fork 版ではありません。go install github.com/r-okm/go-grip@main で入れ直してください",
+              CMD
+                .. " が fork 版ではありません。go install github.com/r-okm/go-grip@main で入れ直してください",
               vim.log.levels.ERROR
             )
             return
