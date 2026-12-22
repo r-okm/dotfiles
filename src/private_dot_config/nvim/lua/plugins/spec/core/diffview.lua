@@ -80,6 +80,50 @@ return {
     end)
 
     local actions = require("diffview.config").actions
+
+    ---@param lhs string|string[]
+    ---@param rhs string|function
+    ---@param desc string g? のヘルプに出る説明
+    ---@return table[]
+    local function map(lhs, rhs, desc)
+      return vim.tbl_map(function(key)
+        return { "n", key, rhs, { desc = desc } }
+      end, type(lhs) == "table" and lhs or { lhs })
+    end
+
+    ---@param ... table[]
+    ---@return table[]
+    local function join(...)
+      return vim.iter({ ... }):flatten(1):totable()
+    end
+
+    ---@param groups string|string[]
+    local function help(groups)
+      return map("g?", actions.help(groups), "ヘルプを開く")
+    end
+
+    local common = join(
+      map("<tab>", actions.select_next_entry, "次のファイルの差分を開く"),
+      map("<s-tab>", actions.select_prev_entry, "前のファイルの差分を開く"),
+      map("gf", actions.goto_file_edit, "前のタブでファイルを開く"),
+      map("<leader>b", actions.toggle_files, "パネルの表示を切り替える"),
+      map("g<C-x>", actions.cycle_layout, "レイアウトを切り替える"),
+      map("q", ":<C-u>tabc<CR>", "ビューを閉じる")
+    )
+    local conflict_move = join(
+      map("]x", actions.next_conflict, "次のコンフリクトへ移動"),
+      map("[x", actions.prev_conflict, "前のコンフリクトへ移動")
+    )
+    local panel_common = join(
+      common,
+      map({ "j", "<down>" }, actions.next_entry, "次の項目へ移動"),
+      map({ "k", "<up>" }, actions.prev_entry, "前の項目へ移動"),
+      map({ "<cr>", "o", "l", "<2-LeftMouse>" }, actions.select_entry, "選択した項目の差分を開く"),
+      map("<c-b>", actions.scroll_view(-0.25), "差分を上へスクロール"),
+      map("<c-f>", actions.scroll_view(0.25), "差分を下へスクロール"),
+      map("L", actions.open_commit_log, "コミットの詳細を表示")
+    )
+
     require("diffview").setup({
       view = {
         default = {
@@ -90,19 +134,43 @@ return {
         },
       },
       keymaps = {
-        view = {
-          { "n", "q", ":<C-u>tabc<CR>" },
-          ["g."] = actions.next_conflict,
-          ["g,"] = actions.prev_conflict,
-          ["g1"] = actions.conflict_choose("ours"),
-          ["g2"] = actions.conflict_choose("theirs"),
-        },
-        file_history_panel = {
-          { "n", "q", ":<C-u>tabc<CR>" },
-        },
-        file_panel = {
-          { "n", "q", ":<C-u>tabc<CR>" },
-        },
+        disable_defaults = true,
+        -- view のキーは実ファイルのバッファにも張られ、ビューを閉じるときに消される。
+        -- 同じキーのバッファローカルなマップ (gitsigns や LSP) も失われるので、重ならないキーを選ぶ
+        view = join(
+          common,
+          conflict_move,
+          map("g1", actions.conflict_choose("ours"), "コンフリクトで OURS を採用"),
+          map("g2", actions.conflict_choose("theirs"), "コンフリクトで THEIRS を採用")
+        ),
+        diff1 = help({ "view", "diff1" }),
+        diff2 = help({ "view", "diff2" }),
+        diff3 = help({ "view", "diff3" }),
+        diff4 = help({ "view", "diff4" }),
+        file_panel = join(
+          panel_common,
+          conflict_move,
+          map({ "-", "s" }, actions.toggle_stage_entry, "選択した項目をステージ / 解除"),
+          map("S", actions.stage_all, "すべてステージ"),
+          map("U", actions.unstage_all, "すべてのステージを解除"),
+          map("i", actions.listing_style, "一覧とツリーの表示を切り替える"),
+          map("f", actions.toggle_flatten_dirs, "ツリー表示で空の階層をまとめる"),
+          map("R", actions.refresh_files, "ファイル一覧を更新"),
+          help("file_panel")
+        ),
+        file_history_panel = join(
+          panel_common,
+          map("g!", actions.options, "オプションパネルを開く"),
+          map("<C-A-d>", actions.open_in_diffview, "カーソル下の項目を diffview で開く"),
+          map("y", actions.copy_hash, "カーソル下の項目のコミットハッシュをコピー"),
+          help("file_history_panel")
+        ),
+        option_panel = join(
+          map("<tab>", actions.select_entry, "オプションの値を変更"),
+          map("q", actions.close, "パネルを閉じる"),
+          help("option_panel")
+        ),
+        help_panel = map({ "q", "<esc>" }, actions.close, "ヘルプを閉じる"),
       },
     })
   end,
