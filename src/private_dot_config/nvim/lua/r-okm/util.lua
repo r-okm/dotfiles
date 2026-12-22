@@ -63,6 +63,18 @@ function M.keymap(mode, lhs, rhs, opts)
   vim.keymap.set(mode, lhs, rhs, merged_opts)
 end
 
+--- Creates a command-line abbreviation that expands only at the start of a ":" command,
+--- so that it does not fire in searches or in command arguments.
+--- A leading '<,'> is allowed, since ":" inserts it in visual mode
+--- @param lhs string Abbreviation
+--- @param rhs string Command to expand to
+function M.command_abbrev(lhs, rhs)
+  M.keymap("ca", lhs, function()
+    local line = vim.fn.getcmdline():gsub("^'<,'>", "")
+    return vim.fn.getcmdtype() == ":" and line == lhs and rhs or lhs
+  end, { silent = false, expr = true })
+end
+
 --- Opens the given URL in the default web browser without blocking
 --- @param url string The URL to open
 function M.open_in_browser(url)

@@ -6,7 +6,7 @@ return {
   event = { "BufReadPre" },
   cmd = { "Gitsigns" },
   init = function()
-    util.keymap("ca", "gs", "Gitsigns", { silent = false })
+    util.command_abbrev("gs", "Gitsigns")
   end,
   opts = {
     signcolumn = true,
