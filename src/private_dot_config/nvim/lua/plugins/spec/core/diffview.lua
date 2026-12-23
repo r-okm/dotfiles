@@ -126,5 +126,33 @@ return {
         help_panel = map({ "q", "<esc>" }, actions.close, "ヘルプを閉じる"),
       },
     })
+
+    -- 差分で開いただけの実ファイルはバッファ一覧に載せず、編集したら載せる。
+    -- 公開 hook が呼ばれるのは diffview が一覧に載せたあとで、もともと載っていたかが分からない。
+    -- そのため、実ファイルを開く内部関数を包んで前後を比べる
+    local File = require("diffview.vcs.file").File
+    local create_local_buffer = File._create_local_buffer
+    ---@diagnostic disable-next-line: duplicate-set-field
+    File._create_local_buffer = function(self)
+      -- シンボリックリンク経由で開いたバッファは名前では見つからないので、番号で控える
+      local listed = {} ---@type table<integer, boolean>
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        listed[buf] = vim.bo[buf].buflisted
+      end
+      create_local_buffer(self)
+      local bufnr = self.bufnr
+      if listed[bufnr] or vim.bo[bufnr].modified then
+        return
+      end
+
+      -- 一覧から外すと BufDelete が発火し、バッファが消えたとみなす処理 (md_preview など) が動いてしまう
+      vim.cmd(("noautocmd call setbufvar(%d, '&buflisted', 0)"):format(bufnr))
+      vim.api.nvim_buf_attach(bufnr, false, {
+        on_lines = function()
+          vim.bo[bufnr].buflisted = true
+          return true
+        end,
+      })
+    end
   end,
 }
