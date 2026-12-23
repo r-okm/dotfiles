@@ -59,7 +59,8 @@ return {
       common,
       map({ "j", "<down>" }, actions.next_entry, "次の項目へ移動"),
       map({ "k", "<up>" }, actions.prev_entry, "前の項目へ移動"),
-      map({ "<cr>", "o", "l", "<2-LeftMouse>" }, actions.select_entry, "選択した項目の差分を開く"),
+      map({ "<cr>", "o", "<2-LeftMouse>" }, actions.select_entry, "選択した項目の差分を開く"),
+      map("l", actions.focus_entry, "選択した項目の差分を開いて移動"),
       map("<c-b>", actions.scroll_view(-0.25), "差分を上へスクロール"),
       map("<c-f>", actions.scroll_view(0.25), "差分を下へスクロール"),
       map("L", actions.open_commit_log, "コミットの詳細を表示")
