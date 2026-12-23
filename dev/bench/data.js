@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797591284211,
+  "lastUpdate": 1797987703774,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5332,6 +5332,37 @@ window.BENCHMARK_DATA = {
             "range": "0.4",
             "unit": "ms",
             "extra": "min: 4.2ms, max: 4.6ms, median: 4.4ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "17cc0aeeefb26cf383da4639d1ee5e68841ab49e",
+          "message": "claude: drop the export and set deny rules\n\nThe rules were added in 81fa135 to keep Claude from listing environment\nvariables, but in practice they mostly blocked variable assignments and\n`set -e`: 93 of the 106 Bash calls denied by a rule in the local\ntranscripts contained export or set. A deny rule rejects the whole\ncompound command, and the denial does not say which rule matched.\n\n`env` prints the same list and is not denied, so the rules added little\nprotection.",
+          "timestamp": "2026-12-23T09:51:56+09:00",
+          "tree_id": "44ce5a0f5724b37e3eabe2eeb0dd3da92dc0b799",
+          "url": "https://github.com/r-okm/dotfiles/commit/17cc0aeeefb26cf383da4639d1ee5e68841ab49e"
+        },
+        "date": 1797987703318,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 10.5,
+            "range": "1.0",
+            "unit": "ms",
+            "extra": "min: 10.3ms, max: 11.3ms, median: 10.4ms (10 runs)"
           }
         ]
       }
