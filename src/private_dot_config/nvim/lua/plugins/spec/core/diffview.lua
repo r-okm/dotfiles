@@ -74,6 +74,17 @@ return {
           layout = "diff3_mixed",
         },
       },
+      hooks = {
+        -- 履歴のレイアウトは default と違うので、最初の差分を開くときにウィンドウが作り直され、
+        -- フォーカスが差分側へ移ってしまう。開き終えたところで履歴パネルに戻す
+        view_opened = function(view)
+          if view.class == require("diffview.scene.views.file_history.file_history_view").FileHistoryView then
+            view.emitter:once("file_open_post", function()
+              view.panel:focus()
+            end)
+          end
+        end,
+      },
       keymaps = {
         disable_defaults = true,
         -- view のキーは実ファイルのバッファにも張られ、ビューを閉じるときに消される。
