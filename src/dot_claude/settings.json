@@ -35,8 +35,6 @@
       "Edit(~/.config/gh/**)",
       "Edit(//mnt/**)",
       "Bash(printenv*)",
-      "Bash(export *)",
-      "Bash(set *)",
       "Bash(cat /proc*)",
       "Bash(sudo *)",
       "Bash(terraform apply *)",
