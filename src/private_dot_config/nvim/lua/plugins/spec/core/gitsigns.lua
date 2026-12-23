@@ -14,6 +14,10 @@ return {
     current_line_blame_opts = {
       delay = 500,
     },
+    preview_config = {
+      border = "single",
+      row = 1,
+    },
     on_attach = function(bufnr)
       local buf_keymap = function(mode, lhs, rhs)
         util.keymap(mode, lhs, rhs, { buffer = bufnr })
