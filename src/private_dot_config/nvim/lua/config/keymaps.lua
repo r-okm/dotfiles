@@ -47,8 +47,5 @@ end
 util.keymap({ "n" }, "<leader>s", ":<C-u>write<CR>")
 util.keymap({ "n" }, "<leader>S", ":<C-u>noa write<CR>")
 
--- Go back to the diffview tab; diffview's own gf jumps from there to the file
-util.keymap({ "n" }, "gf", ":<C-u>tabnext<CR>")
-
 -- abbr
 util.command_abbrev("H", "vertical help")

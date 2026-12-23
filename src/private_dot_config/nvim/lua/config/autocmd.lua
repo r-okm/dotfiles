@@ -101,7 +101,7 @@ for ft_str, config in pairs(require("r-okm.ft-config")) do
       local bufnr = args.buf
 
       -- Set keymap to format
-      util.keymap({ "n" }, "gF", function()
+      util.keymap({ "n" }, "gf", function()
         format_buffer(bufnr, config.format_language_server, true)
       end, { buffer = bufnr })
 
