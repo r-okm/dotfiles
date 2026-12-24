@@ -6,6 +6,10 @@ per-font override, and tmux, glibc wcwidth() and Claude Code all agree, so the
 enclosed alphanumerics (①⑳ ⑴⒇ ⒜⒵ ⒶⓏ ⓐⓩ ⓪ ⓿) line up only if the glyphs
 themselves are half width.
 
+⓪ and ①-⑳ are redrawn as the font's own digits between two horizontal bars,
+because a circle leaves too little of the cell for the digits. The rest of the
+block is squeezed horizontally.
+
 Fonts land in the freedesktop user font directory, so Linux picks them up and
 Windows has a stable folder to install from by hand.
 
@@ -33,6 +37,10 @@ VENV_MARKER = "UDEV_GOTHIC_EAW_VENV"
 
 # Enclosed Alphanumerics; other ambiguous-width glyphs are left alone.
 TARGET_RANGE = range(0x2460, 0x2500)
+# Redrawn as digits between bars instead of being squeezed.
+BARRED = {0x24EA: "0", **{0x245F + n: str(n) for n in range(1, 21)}}
+# Two digits in one cell get so narrow that their stems need the bold weight.
+BOLD_STYLE = {"Regular": "Bold", "Italic": "BoldItalic"}
 
 XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
 XDG_DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -136,17 +144,70 @@ def rename_family(font, suffix):
     return compact
 
 
-def patch(path, out_dir):
-    from fontTools.misc.transform import Transform
+def read_outline(font, name):
+    """Return the bounds (None if blank) and the decomposed outline of a glyph."""
     from fontTools.pens.boundsPen import BoundsPen
     from fontTools.pens.recordingPen import DecomposingRecordingPen
+
+    glyph_set = font.getGlyphSet()
+    bounds, recording = BoundsPen(glyph_set), DecomposingRecordingPen(glyph_set)
+    glyph_set[name].draw(bounds)
+    glyph_set[name].draw(recording)
+    return bounds.bounds, recording
+
+
+def draw_barred(text, font, bold, half):
+    """Draw one or two digits between an upper and a lower bar, one cell wide."""
+    from fontTools.misc.transform import Transform
+    from fontTools.pens.transformPen import TransformPen
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+    cap = read_outline(font, font.getBestCmap()[ord("H")])[0][3]
+    thickness, overhang = cap * 0.08, cap * 0.154
+    bar_margin, digit_margin = half * 0.05, cap * 0.074
+    pen = TTGlyphPen(None)
+
+    for y0 in (-overhang, cap + overhang - thickness):
+        x0, x1, y1 = bar_margin, half - bar_margin, y0 + thickness
+        pen.moveTo((x0, y0))
+        for point in ((x0, y1), (x1, y1), (x1, y0)):
+            pen.lineTo(point)
+        pen.closePath()
+
+    if len(text) == 1:
+        source, left, gap = font, half * 0.14, 0
+    else:
+        # The mark inside the zero clogs up at this width; a capital O has none.
+        text = text.replace("0", "O")
+        source, left, gap = bold, bar_margin, half * 0.057
+    width = (half - 2 * left - gap * (len(text) - 1)) / len(text)
+
+    # Every digit takes its scale from the 8, or a 1 would be stretched wide.
+    cmap = source.getBestCmap()
+    (ref_x0, ref_y0, ref_x1, ref_y1), _ = read_outline(source, cmap[ord("8")])
+    scale_x = width / (ref_x1 - ref_x0)
+    scale_y = (cap - 2 * digit_margin) / (ref_y1 - ref_y0)
+    for index, char in enumerate(text):
+        (x_min, _, x_max, _), recording = read_outline(source, cmap[ord(char)])
+        centre = left + index * (width + gap) + width / 2
+        transform = (
+            Transform()
+            .translate(centre, digit_margin)
+            .scale(scale_x, scale_y)
+            .translate(-(x_min + x_max) / 2, -ref_y0)
+        )
+        recording.replay(TransformPen(pen, transform))
+    return pen.glyph()
+
+
+def patch(path, out_dir):
+    from fontTools.misc.transform import Transform
     from fontTools.pens.transformPen import TransformPen
     from fontTools.pens.ttGlyphPen import TTGlyphPen
     from fontTools.ttLib import TTFont
 
     font = TTFont(path)
     cmap, glyf, hmtx = font.getBestCmap(), font["glyf"], font["hmtx"]
-    glyph_set = font.getGlyphSet()
 
     for probe in (0x3042, 0x0041):
         if probe not in cmap:
@@ -157,6 +218,7 @@ def patch(path, out_dir):
     targets = {
         cmap[cp] for cp in TARGET_RANGE if cp in cmap and hmtx[cmap[cp]][0] == full
     }
+    barred = {cmap[cp]: text for cp, text in BARRED.items() if cmap.get(cp) in targets}
 
     # Shrinking a glyph in place would corrupt any composite built from it.
     for name in glyf.keys():  # noqa: SIM118  fontTools の glyf テーブルは反復できない
@@ -170,39 +232,40 @@ def patch(path, out_dir):
     # another target cannot come out scaled twice depending on the order.
     originals = {}
     for name in sorted(targets):
-        bounds = BoundsPen(glyph_set)
-        glyph_set[name].draw(bounds)
-        if bounds.bounds is None:
-            continue
-        recording = DecomposingRecordingPen(glyph_set)
-        glyph_set[name].draw(recording)
-        originals[name] = (bounds.bounds, recording)
+        bounds, recording = read_outline(font, name)
+        if bounds is not None:
+            originals[name] = (bounds, recording)
 
-    reference = BoundsPen(glyph_set)
-    glyph_set[cmap[0x3042]].draw(reference)
+    reference, _ = read_outline(font, cmap[0x3042])
     widest = max((x1 - x0 for (x0, _, x1, _), _ in originals.values()), default=1)
     tallest = max((y1 - y0 for (_, y0, _, y1), _ in originals.values()), default=1)
     # Only the width is constrained -- one cell -- so the height is spent on
     # matching a full-width glyph instead. The circles come out as ovals, which
     # reads better at 11pt than shrinking them evenly on both axes.
     scale_x = half / widest
-    scale_y = (reference.bounds[3] - reference.bounds[1]) / tallest
+    scale_y = (reference[3] - reference[1]) / tallest
+
+    variant, style = path.stem.split("-", 1)
+    bold = TTFont(path.with_name(f"{variant}-{BOLD_STYLE.get(style, style)}.ttf"))
 
     for name, (box, recording) in originals.items():
-        x_min, y_min, x_max, y_max = box
-        centre_x, centre_y = (x_min + x_max) / 2, (y_min + y_max) / 2
+        if name in barred:
+            glyph = draw_barred(barred[name], font, bold, half)
+        else:
+            x_min, y_min, x_max, y_max = box
+            centre_x, centre_y = (x_min + x_max) / 2, (y_min + y_max) / 2
 
-        # Keep the vertical centre fixed so the digits don't drop to the baseline.
-        transform = (
-            Transform()
-            .translate(half / 2 - scale_x * centre_x, centre_y - scale_y * centre_y)
-            .scale(scale_x, scale_y)
-        )
+            # Keep the vertical centre fixed so the digits don't drop to the baseline.
+            transform = (
+                Transform()
+                .translate(half / 2 - scale_x * centre_x, centre_y - scale_y * centre_y)
+                .scale(scale_x, scale_y)
+            )
 
-        pen = TTGlyphPen(None)
-        recording.replay(TransformPen(pen, transform))
+            pen = TTGlyphPen(None)
+            recording.replay(TransformPen(pen, transform))
+            glyph = pen.glyph()
 
-        glyph = pen.glyph()
         glyph.recalcBounds(glyf)
         glyf[name] = glyph
         hmtx[name] = (half, glyph.xMin if glyph.numberOfContours else 0)
@@ -214,7 +277,7 @@ def patch(path, out_dir):
     font["maxp"].recalc(font)
 
     stem = rename_family(font, SUFFIX)
-    out_path = out_dir / f"{stem}-{path.stem.split('-', 1)[1]}.ttf"
+    out_path = out_dir / f"{stem}-{style}.ttf"
     font.save(out_path)
     return out_path, len(originals)
 
