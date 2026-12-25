@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798163463453,
+  "lastUpdate": 1798173466738,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5394,6 +5394,37 @@ window.BENCHMARK_DATA = {
             "range": "0.3",
             "unit": "ms",
             "extra": "min: 3.7ms, max: 4.0ms, median: 3.7ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "66f286a4583b4207c4ef429006fa647d88d53fb4",
+          "message": "vtsls: move \"add missing imports\" from ga to gm\n\nThe buffer-local mapping shadowed the global `ga`, which annotates the\nwhole file.",
+          "timestamp": "2026-12-25T13:26:19+09:00",
+          "tree_id": "58059d2c5c5fb4df47076132b25ecfbfeb296ee7",
+          "url": "https://github.com/r-okm/dotfiles/commit/66f286a4583b4207c4ef429006fa647d88d53fb4"
+        },
+        "date": 1798173466060,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 7,
+            "range": "0.4",
+            "unit": "ms",
+            "extra": "min: 6.9ms, max: 7.3ms, median: 7.0ms (10 runs)"
           }
         ]
       }
