@@ -2,11 +2,7 @@
 
 Personal Neovim configuration files.
 
-## Installation
-
-```bash
-git clone https://github.com/r-okm/nvim-config ~/.config/nvim
-```
+Deployed to `~/.config/nvim` by chezmoi. On Windows, `%LOCALAPPDATA%\nvim` links there.
 
 ## Directory Structure
 
@@ -36,5 +32,5 @@ git clone https://github.com/r-okm/nvim-config ~/.config/nvim
 │       ├── ft-config.lua          # File type specific configurations
 │       └── util.lua               # Utility functions
 ├── snippets/                      # Custom snippet definitions
-└── lazy-lock.json                 # Plugin version lock file
+└── .lazy-lock.json                # Plugin version lock file (~/.config/nvim/lazy-lock.json links here)
 ```

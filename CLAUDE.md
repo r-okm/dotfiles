@@ -28,6 +28,18 @@
 - テンプレートにしない。`chezmoi re-add` はテンプレートを対象にしないので、同期できなくなる。`{{ .chezmoi.homeDir }}` ではなく `~/` 形式のパスを使う。
 - 両側が変わったとき(別のマシンでのソース側の変更を pull したあとなど)は、re-add ではなく `chezmoi merge <file>` で解決する。
 
+## Neovim の設定
+
+`src/private_dot_config/nvim/` を `~/.config/nvim` に配置する。Windows では `%LOCALAPPDATA%\nvim` をそこへの symlink にする。
+
+- `~/.config/nvim/lazy-lock.json` はソースの `.lazy-lock.json` への symlink で、lazy.nvim の書き込みは直接ソースに入る。`chezmoi re-add` は要らない。`git diff` で確認してコミットする。`git pull` の前には、lock の変更をコミットするか破棄する。
+- pull したあとは、`chezmoi apply` を済ませてから `:Lazy` を操作する。先に操作すると、まだ配置していないプラグインが lock から消えることがある。
+- lock の更新は `init.lua` で起動した nvim で行う。`init.git_editor.lua` などの軽量な init で更新すると、その init が使わないプラグインが lock から消える。
+- `XDG_CONFIG_HOME` でソースのディレクトリを直接 nvim に読ませない。lock が書かれると `lazy-lock.json` ができ、chezmoi が `inconsistent state` で止まる。できてしまったら、そのファイルを消す。apply せずに試すときは、ディレクトリを別の場所にコピーし、`.lazy-lock.json` を `lazy-lock.json` に改名して使う。
+- worktree を `--source` に指定して本物のホームに apply しない。lock のリンク先が worktree に変わる。
+- ソースから消したファイルは、`src/.chezmoiremove` のテンプレートが git の履歴から見つけて配置先からも消す。手で追加しなくてよい。消えるのは削除をコミットしたあとの apply から。
+- lock の symlink 以外では、`dot_` や `.tmpl` など、ソースと配置先で名前が変わるプレフィックスやサフィックスを使わない。上のテンプレートは同じ名前でソースを探すので、管理中のファイルを削除対象と見なすことがある。
+
 ## Windows
 
 - `src/AppData` の下にあるファイルのうち、上記のターゲット側が正のファイル以外は、`src/` のほかのファイルと同じくソース側が正で、通常の chezmoi のプレフィックスを使う。たとえば Windows Terminal の `settings.json` の隣にある `dot_editorconfig` や、`src/AppData/Local/r-okm/ghub-tools/`(タスクスケジューラーが実行する G HUB の補助スクリプト。README を参照)がこれに当たる。

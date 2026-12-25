@@ -29,4 +29,4 @@ git clone https://github.com/r-okm/dotfiles.git
 
 ## Related repositories
 
-- [r-okm/nvim-config](https://github.com/r-okm/nvim-config)
+- [r-okm/nvim-config](https://github.com/r-okm/nvim-config): merged into `src/private_dot_config/nvim` with its history
