@@ -8,6 +8,10 @@ require("lazy").setup({
     { import = "plugins.spec.theme" },
     { import = "plugins.spec.core.diffview" },
   },
+  -- Installing here would rewrite the shared lockfile with only this init's plugins
+  install = {
+    missing = false,
+  },
 })
 
 require("config.keymaps")

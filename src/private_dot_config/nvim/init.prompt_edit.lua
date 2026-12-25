@@ -7,6 +7,10 @@ require("lazy").setup({
     { import = "plugins.spec.edit_command_line" },
     { import = "plugins.spec.theme" },
   },
+  -- Installing here would rewrite the shared lockfile with only this init's plugins
+  install = {
+    missing = false,
+  },
 })
 
 require("config.keymaps")
