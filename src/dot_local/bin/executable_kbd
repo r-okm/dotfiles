@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Show the keymaps of my keyboards as ASCII art.
+# The diagrams are generated in r-okm/qmk_userspace, and .chezmoiexternal.toml.tmpl
+# deploys them as <keyboard>/<number>-<layer>.txt. This script only prints them.
+set -euo pipefail
+shopt -s nullglob
+
+keymaps_dir="${KBD_KEYMAPS_DIR:-$HOME/.local/share/kbd/keymaps}"
+state_file="${XDG_STATE_HOME:-$HOME/.local/state}/kbd/active"
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  kbd [-k <keyboard>] [<layer>]  Show all layers, or one layer by number or name prefix
+  kbd list                       List keyboards (* marks the selected one)
+  kbd use <keyboard>             Select the keyboard to show by default
+USAGE
+}
+
+die() {
+  echo "kbd: $*" >&2
+  exit 1
+}
+
+load_keyboards() {
+  keyboards=("$keymaps_dir"/*/)
+  ((${#keyboards[@]})) ||
+    die "no keymaps in $keymaps_dir. Run: chezmoi apply --refresh-externals ~/.local/share/kbd"
+  keyboards=("${keyboards[@]%/}")
+  keyboards=("${keyboards[@]##*/}")
+}
+
+active_keyboard() {
+  if [[ -f "$state_file" ]]; then
+    cat "$state_file"
+  fi
+}
+
+list_keyboards() {
+  local active name mark
+  active=$(active_keyboard)
+  for name in "${keyboards[@]}"; do
+    mark=' '
+    [[ "$name" == "$active" ]] && mark='*'
+    echo "$mark $name"
+  done
+}
+
+die_with_keyboards() {
+  die "$*"$'\n'"$(list_keyboards)"
+}
+
+require_keyboard() {
+  local name
+  for name in "${keyboards[@]}"; do
+    [[ "$name" != "$1" ]] || return 0
+  done
+  die_with_keyboards "unknown keyboard: $1"
+}
+
+use_keyboard() {
+  require_keyboard "$1"
+  mkdir -p "$(dirname "$state_file")"
+  echo "$1" >"$state_file"
+  echo "Selected: $1"
+}
+
+show() {
+  local keyboard="$1" layer="${2,,}" dir file reason
+  local files matches names
+
+  [[ -n "$keyboard" ]] || keyboard=$(active_keyboard)
+  [[ -n "$keyboard" ]] || die_with_keyboards "no keyboard selected. Run: kbd use <keyboard>"
+  require_keyboard "$keyboard"
+
+  dir="$keymaps_dir/$keyboard"
+  files=("$dir"/*.txt)
+  ((${#files[@]})) || die "no layers in $dir"
+
+  if [[ -n "$layer" ]]; then
+    # By number, name prefix, or the full <number>-<layer>.
+    matches=("$dir/$layer"*.txt "$dir"/*-"$layer"*.txt)
+    if ((${#matches[@]} != 1)); then
+      reason=unknown
+      ((${#matches[@]} == 0)) || reason=ambiguous
+      names=("${files[@]##*/}")
+      die "$reason layer: $layer"$'\n'"$(printf '  %s\n' "${names[@]%.txt}")"
+    fi
+    files=("${matches[@]}")
+  fi
+
+  cat "${files[0]}"
+  for file in "${files[@]:1}"; do
+    echo
+    cat "$file"
+  done
+}
+
+main() {
+  if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+    usage
+    return
+  fi
+  load_keyboards
+
+  case "${1:-}" in
+    list)
+      (($# == 1)) || die "list takes no arguments"
+      list_keyboards
+      return
+      ;;
+    use)
+      (($# == 2)) || die "use takes one keyboard name"
+      use_keyboard "$2"
+      return
+      ;;
+  esac
+
+  local keyboard='' layer=''
+  while (($#)); do
+    case "$1" in
+      -k)
+        [[ -n "${2:-}" ]] || die "-k needs a keyboard name"
+        keyboard="$2"
+        shift 2
+        ;;
+      -*)
+        die "unknown option: $1"$'\n'"$(usage)"
+        ;;
+      *)
+        [[ -z "$layer" ]] || die "only one layer can be given"
+        layer="$1"
+        shift
+        ;;
+    esac
+  done
+  show "$keyboard" "$layer"
+}
+
+main "$@"
+
+# vim: set ft=sh:

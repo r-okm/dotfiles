@@ -79,6 +79,17 @@
     args = ["--depth", "1"]
 {{ end -}}
 
+{{ if eq .chezmoi.os "linux" -}}
+# .local/bin/kbd が表示するキーマップの図。qmk_userspace で生成してコミットしている。
+[".local/share/kbd/keymaps"]
+  type = "archive"
+  url = "https://github.com/r-okm/qmk_userspace/archive/main.tar.gz"
+  exact = true
+  stripComponents = 3
+  include = ["*/docs/keymaps/**"]
+  refreshPeriod = "168h"
+{{ end -}}
+
 {{ if and (eq .chezmoi.os "linux") (has .chezmoi.arch (list "amd64" "arm64")) -}}
 [".local/bin/yt-dlp"]
   type = "file"
