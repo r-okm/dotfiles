@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797987703774,
+  "lastUpdate": 1798163463453,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5363,6 +5363,37 @@ window.BENCHMARK_DATA = {
             "range": "1.0",
             "unit": "ms",
             "extra": "min: 10.3ms, max: 11.3ms, median: 10.4ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": false,
+          "id": "c88ec0e9261b9e5a436d1fc9e24abc72a6c7764c",
+          "message": "docs: describe how the nvim config is managed",
+          "timestamp": "2026-12-25T10:24:12+09:00",
+          "tree_id": "2b728f837c8c7991c76b969e375d3fa676ea629b",
+          "url": "https://github.com/r-okm/dotfiles/commit/c88ec0e9261b9e5a436d1fc9e24abc72a6c7764c"
+        },
+        "date": 1798163462867,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 3.7,
+            "range": "0.3",
+            "unit": "ms",
+            "extra": "min: 3.7ms, max: 4.0ms, median: 3.7ms (10 runs)"
           }
         ]
       }
