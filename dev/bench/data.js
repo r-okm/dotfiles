@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798173466738,
+  "lastUpdate": 1798183964316,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5425,6 +5425,37 @@ window.BENCHMARK_DATA = {
             "range": "0.4",
             "unit": "ms",
             "extra": "min: 6.9ms, max: 7.3ms, median: 7.0ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "756f2b9ec1a498f95479130c41a3315db0cfeb8b",
+          "message": "kbd: show ASCII keymaps from qmk_userspace\n\nAdd a command that prints the keymaps of my keyboards, for when I forget\nthem. The diagrams are generated and committed in r-okm/qmk_userspace, and\na chezmoi external deploys them, so no local clone is needed.\n\nThe keyboard is selected by hand with \"kbd use\". crkbd and its BLE Micro\nPro build are configured with the same USB IDs, so detection could\nsilently show the wrong keymap.",
+          "timestamp": "2026-12-25T16:22:31+09:00",
+          "tree_id": "9f8d1f7aac244585b7af9e65969f0efc7f8eee4f",
+          "url": "https://github.com/r-okm/dotfiles/commit/756f2b9ec1a498f95479130c41a3315db0cfeb8b"
+        },
+        "date": 1798183963835,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 11,
+            "range": "0.9",
+            "unit": "ms",
+            "extra": "min: 10.7ms, max: 11.6ms, median: 10.9ms (10 runs)"
           }
         ]
       }
