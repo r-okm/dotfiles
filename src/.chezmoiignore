@@ -1,5 +1,7 @@
 symlink
 **/__pycache__/**
+.config/nvim/README.md
+.config/nvim/CLAUDE.md
 
 {{ if ne .chezmoi.os "linux" -}}
 .chezmoiscripts/linux/**

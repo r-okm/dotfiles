@@ -1,0 +1,2 @@
+src/private_dot_config/nvim/snippets/**/*.json
+*-lock.json
