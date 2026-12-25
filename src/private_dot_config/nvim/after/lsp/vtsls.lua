@@ -37,7 +37,7 @@ return {
       vim.lsp.buf.code_action({ context = { only = { kind }, diagnostics = {} }, apply = true })
     end
 
-    util.keymap("n", "ga", function()
+    util.keymap("n", "gm", function()
       vtsls.commands.add_missing_imports(bufnr)
     end, { buffer = bufnr })
     util.keymap("n", "go", function()
