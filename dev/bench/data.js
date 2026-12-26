@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798183964316,
+  "lastUpdate": 1798268832349,
   "repoUrl": "https://github.com/r-okm/dotfiles",
   "entries": {
     "zsh startup time": [
@@ -5456,6 +5456,37 @@ window.BENCHMARK_DATA = {
             "range": "0.9",
             "unit": "ms",
             "extra": "min: 10.7ms, max: 11.6ms, median: 10.9ms (10 runs)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "committer": {
+            "email": "65703649+r-okm@users.noreply.github.com",
+            "name": "r-okm",
+            "username": "r-okm"
+          },
+          "distinct": true,
+          "id": "1695e0683fd35107da5ecb8d8f165bac5b01f9be",
+          "message": "zsh: move ~/.profile into .zprofile and stop managing it\n\n.profile held the environment for zsh and bash alike since d3267160. On\nLinux only zsh is a login shell now: bash is started from zsh, by Claude\nCode or by hand, and inherits the environment. Windows never got\n.profile. So .zprofile sets the variables itself, and .bash_profile only\nreads .bashrc, which Git Bash needs.\n\nThe main() and source_if_exists wrappers go away in both files. They\nstayed behind as functions in every login shell, and in Claude's shell\nsnapshot. A missing .cargo/env is no longer reported.\n\n.chezmoiremove deletes the deployed .profile on Linux. Ubuntu's default\none from /etc/skel goes too on a new machine; bash would not read it\nanyway, as .bash_profile exists.\n\nA bash login shell started without zsh, such as `wsl bash -lc` from\nWindows, no longer gets this environment. Use `wsl zsh -lc` there.\n\nThe resulting environment was compared with the old one in zsh: only\nCLAUDE_CODE_SHELL, added in the previous commit, differs.",
+          "timestamp": "2026-12-26T15:55:25+09:00",
+          "tree_id": "268cc54988b6c17c4a57ff83933098d37f7667a5",
+          "url": "https://github.com/r-okm/dotfiles/commit/1695e0683fd35107da5ecb8d8f165bac5b01f9be"
+        },
+        "date": 1798268831102,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "zsh startup (mean)",
+            "value": 7.4,
+            "range": "0.4",
+            "unit": "ms",
+            "extra": "min: 7.3ms, max: 7.6ms, median: 7.4ms (10 runs)"
           }
         ]
       }
