@@ -1,3 +1,10 @@
+# Interactive use only. ~/.bash_profile reads this file in every login shell,
+# including the one Claude Code takes its shell snapshot from.
+case $- in
+  *i*) ;;
+  *) return ;;
+esac
+
 if [ -x /usr/bin/dircolors ]; then
   test -r ~/.dircolors && eval "$(dircolors -b ~/.dircolors)" || eval "$(dircolors -b)"
   alias ls='ls --color=auto'

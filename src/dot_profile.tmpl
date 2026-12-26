@@ -37,6 +37,10 @@ main() {
   export FZF_DEFAULT_OPTS='--bind ctrl-v:toggle-preview,ctrl-f:half-page-down,ctrl-b:half-page-up,ctrl-d:preview-half-page-down,ctrl-u:preview-half-page-up'
   export SSH_AUTH_SOCK=$HOME/.ssh/agent.sock
 
+  # Claude Code writes bash; without this its Bash tool runs $SHELL, zsh here.
+  # Not in its settings.json, which Windows shares.
+  export CLAUDE_CODE_SHELL=/usr/bin/bash
+
   # asdf
   export ASDF_DATA_DIR="$XDG_DATA_HOME/asdf"
 
