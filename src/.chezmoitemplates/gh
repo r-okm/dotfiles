@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# gh for WSL (~/.local/bin/gh) and for the Windows Git Bash (~/bin/gh, which
+# Git for Windows puts ahead of the rest of PATH). A script rather than a shell
+# function, so that scripts and git get it too.
+#
+# gh answers with the host's active account wherever it runs, so repositories
+# of the work orgs run as the work account instead. The owner comes from
+# -R/--repo if given, else from origin of the current directory; for git's
+# credential helper, from the URL that git asks about.
+{{- if ne .chezmoi.os "windows" }}
+#
+# WSL has no keyring, so the token comes from the Windows gh (Credential
+# Manager) instead of a plaintext ~/.config/gh/hosts.yml.
+{{- end }}
+
+work_user={{ get .work "github_user" | squote }}
+work_orgs=({{ range .work.github_orgs }}{{ . | lower | squote }} {{ end }})
+
+die() {
+  echo "gh wrapper: $*" >&2
+  exit 1
+}
+
+{{ if eq .chezmoi.os "windows" -}}
+# Spelled with .exe everywhere: plain gh is this script.
+gh_bin=gh.exe
+{{- else -}}
+# Where apt puts the Linux gh; plain gh is this script.
+gh_bin=/usr/bin/gh
+[[ -x "$gh_bin" ]] || die 'the Linux gh is not installed'
+{{- end }}
+
+require_gh_exe() {
+  command -v gh.exe &>/dev/null ||
+    die "gh.exe not found -- install it with 'scoop install gh'{{ if ne .chezmoi.os "windows" }} and link it into ~/.local/bin{{ end }}"
+}
+
+target_owner() {
+  local arg prev='' ref='' url rest
+  for arg in "$@"; do
+    case "$prev" in
+      -R | --repo) ref="$arg" ;;
+    esac
+    case "$arg" in
+      --repo=*) ref="${arg#--repo=}" ;;
+      -R?*) ref="${arg#-R}" ;;
+    esac
+    prev="$arg"
+  done
+  if [[ -n "$ref" ]]; then
+    # [HOST/]OWNER/REPO
+    [[ "$ref" == */*/* ]] && ref="${ref#*/}"
+    echo "${ref%%/*}"
+    return 0
+  fi
+
+  url="$(git remote get-url origin 2>/dev/null)" || return 0
+  case "$url" in
+    https://github.com/*) rest="${url#https://github.com/}" ;;
+    git@github.com:*) rest="${url#git@github.com:}" ;;
+    ssh://git@github.com/*) rest="${url#ssh://git@github.com/}" ;;
+    *) return 0 ;;
+  esac
+  echo "${rest%%/*}"
+}
+
+# Prints the account for a repository owner, or nothing for the active one.
+work_account() {
+  local owner="$1" org
+  [[ -n "$work_user" ]] || return 0
+  for org in "${work_orgs[@]}"; do
+    if [[ "${owner,,}" == "$org" ]]; then
+      echo "$work_user"
+      return 0
+    fi
+  done
+}
+
+# run_as <account, or empty for the active one> <gh arguments...>
+# A missing token stops here instead of falling back to the active account.
+# </dev/null: gh.exe would eat the stdin meant for the gh that runs next.
+# stderr only on failure: gh.exe warns about expiry on every call.
+run_as() {
+  local user="$1" token err
+  local -a user_args=()
+  shift
+  require_gh_exe
+{{- if eq .chezmoi.os "windows" }}
+  # gh.exe reads the active account's token by itself.
+  [[ -n "$user" ]] || exec gh.exe "$@"
+{{- end }}
+  if [[ -n "$user" ]]; then
+    user_args=(--hostname github.com --user "$user")
+  fi
+  err="$(mktemp)"
+  if ! token="$(gh.exe auth token "${user_args[@]}" </dev/null 2>"$err")"; then
+    cat -- "$err" >&2
+    rm -f -- "$err"
+    die "gh.exe gave no token${user:+ for $user} -- see 'gh auth status'"
+  fi
+  rm -f -- "$err"
+  token="${token%$'\r'}"
+  [[ -n "$token" ]] || die "gh.exe gave an empty token${user:+ for $user}"
+  GH_TOKEN="$token" exec "$gh_bin" "$@"
+}
+
+# These two come ahead of the GH_TOKEN check below.
+case "${1:-} ${2:-}" in
+  # Would replace this script as git's credential helper with the real gh, which
+  # does not pick the account.
+  'auth setup-git')
+    die "not needed -- chezmoi manages git's credential helper in ~/.config/git/config"
+    ;;
+
+  # A token in the environment is not used for a work repository. gh does nothing
+  # for store and erase. path=OWNER/REPO is there because of useHttpPath in the
+  # git config.
+  'auth git-credential')
+    [[ "${3:-}" == get ]] || exit 0
+    request="$(cat)"
+    owner=''
+    while IFS= read -r line; do
+      case "$line" in
+        path=*/*)
+          owner="${line#path=}"
+          owner="${owner%%/*}"
+          ;;
+      esac
+    done <<<"$request"
+    # Give the gh that runs next the stdin read above.
+    exec <<<"$request"
+    user="$(work_account "$owner")"
+    [[ -z "$user" ]] || run_as "$user" "$@"
+    ;;
+esac
+
+# A token chosen by the caller wins, as in gh itself.
+if [[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]]; then
+  exec "$gh_bin" "$@"
+fi
+
+case "${1:-} ${2:-}" in
+  # Need no token. In WSL this also keeps gh.exe out of the zsh startup that
+  # regenerates the completion.
+  ' ' | 'completion '* | 'help '* | 'version '* | '--version '* | '-h '* | '--help '*)
+    exec "$gh_bin" "$@"
+    ;;
+{{ if ne .chezmoi.os "windows" }}
+  # Not a work repository; see above.
+  'auth git-credential')
+    run_as '' "$@"
+    ;;
+
+  # </dev/null: gh.exe would eat the rest of a loop's input.
+  'auth token')
+    require_gh_exe
+    exec gh.exe "$@" </dev/null
+    ;;
+
+  # With https an expiring login offers to become the Windows git's credential
+  # helper. The protocol only steers the Windows gh; later flags win.
+  'auth login')
+    require_gh_exe
+    exec gh.exe auth login --git-protocol ssh --skip-ssh-key "${@:3}"
+    ;;
+{{ end }}
+  # Acts on the stored accounts, which GH_TOKEN would hide and which only the
+  # Windows gh has. stdin stays for the prompts.
+  'auth '*)
+    require_gh_exe
+    exec gh.exe "$@"
+    ;;
+esac
+
+user="$(work_account "$(target_owner "$@")")"
+run_as "$user" "$@"

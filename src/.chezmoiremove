@@ -39,6 +39,8 @@ AppData/Roaming/alacritty
 .claude/skills/grill-wizard
 .claude/r-okm/external/grilling.md
 go/bin/gh-gfm-preview
+.local/bin/gh-account
+AppData/Local/r-okm/bin/gh-account
 {{- /* Files deleted from nvim/ in git history. Files never committed are left alone. */ -}}
 {{- $nvim := joinPath .chezmoi.sourceDir "private_dot_config/nvim" }}
 {{- if stat $nvim }}

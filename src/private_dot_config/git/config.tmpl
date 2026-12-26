@@ -6,9 +6,19 @@
 	path = ~/.config/git/personal.gitconfig
 # Use gh's token for github.com over HTTPS so push/fetch need no 1Password SSH approval.
 # The empty helper drops helpers inherited from the system config.
+# On Windows and WSL gh is the wrapper that picks the account. It is named by path
+# so that git fails when it is missing, not falls back to the active account.
+# useHttpPath tells it which repository the credential is for.
 [credential "https://github.com"]
+	useHttpPath = true
 	helper =
+{{- if eq .chezmoi.os "windows" }}
+	helper = !~/bin/gh auth git-credential
+{{- else if (.chezmoi.kernel.osrelease | lower | contains "microsoft") }}
+	helper = !~/.local/bin/gh auth git-credential
+{{- else }}
 	helper = !gh auth git-credential
+{{- end }}
 {{ if eq .chezmoi.os "windows" -}}
 [safe]
 	directory = *
