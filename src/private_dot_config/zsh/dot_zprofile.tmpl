@@ -1,0 +1,71 @@
+# vim: set ft=zsh:
+
+export XDG_CONFIG_HOME="$HOME/.config"
+export XDG_CACHE_HOME="$HOME/.cache"
+export XDG_DATA_HOME="$HOME/.local/share"
+export XDG_STATE_HOME="$HOME/.local/state"
+
+export LANG=C.UTF-8
+export CLICOLOR=1
+export EDITOR='nvim'
+export EDITOR_EDIT_COMMAND_LINE="nvim -u '$XDG_CONFIG_HOME/nvim/init.edit_command_line.lua'"
+export GIT_EDITOR="nvim -u '$XDG_CONFIG_HOME/nvim/init.git_editor.lua'"
+export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+export FZF_DEFAULT_OPTS='--bind ctrl-v:toggle-preview,ctrl-f:half-page-down,ctrl-b:half-page-up,ctrl-d:preview-half-page-down,ctrl-u:preview-half-page-up'
+export SSH_AUTH_SOCK=$HOME/.ssh/agent.sock
+
+# Claude Code writes bash; without this its Bash tool runs $SHELL, zsh here.
+# Not in its settings.json, which Windows shares.
+export CLAUDE_CODE_SHELL=/usr/bin/bash
+
+# asdf
+export ASDF_DATA_DIR="$XDG_DATA_HOME/asdf"
+
+# pnpm
+export PNPM_HOME="$XDG_DATA_HOME/pnpm"
+# npm's default global prefix is pnpm's Node.js inside the pnpm store
+export NPM_CONFIG_PREFIX="$XDG_DATA_HOME/npm"
+
+# deno
+export DENO_INSTALL="$HOME/.deno"
+
+# dotnet
+if [ -d "$HOME/.dotnet" ]; then
+  export DOTNET_ROOT="$HOME/.dotnet"
+fi
+
+# rust
+if [ -f "$HOME/.cargo/env" ]; then
+  . "$HOME/.cargo/env"
+fi
+
+# ni
+export NI_USE_SOCKET_FIREWALL=1
+
+# delta
+export DELTA_FEATURES='default'
+
+# env vars managed with chezmoi
+export WORK_GITHUB_ORG_ACTIVE='{{ if gt (len .work.github_orgs) 0 }}1{{ else }}0{{ end }}'
+
+# prepend bin directories to PATH, in this order: dotnet, go bin, go workspace
+# bin, deno bin, asdf shims, npm global bin, pnpm bin, neovim built from source,
+# user specific bin
+for dir in \
+  "$DOTNET_ROOT" \
+  "${GOROOT:-/usr/local/go}/bin" \
+  "${GOPATH:-$HOME/go}/bin" \
+  "$DENO_INSTALL/bin" \
+  "$ASDF_DATA_DIR/shims" \
+  "$NPM_CONFIG_PREFIX/bin" \
+  "$PNPM_HOME/bin" \
+  "$HOME/neovim/bin" \
+  "$HOME/.local/bin"; do
+  if [ -d "$dir" ]; then
+    case ":$PATH:" in
+      *":$dir:"*) ;;
+      *) export PATH="$dir:$PATH" ;;
+    esac
+  fi
+done
+unset dir

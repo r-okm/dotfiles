@@ -41,6 +41,7 @@ AppData/Roaming/alacritty
 go/bin/gh-gfm-preview
 .local/bin/gh-account
 AppData/Local/r-okm/bin/gh-account
+.profile
 {{- /* Files deleted from nvim/ in git history. Files never committed are left alone. */ -}}
 {{- $nvim := joinPath .chezmoi.sourceDir "private_dot_config/nvim" }}
 {{- if stat $nvim }}

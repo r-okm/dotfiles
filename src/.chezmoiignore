@@ -20,6 +20,7 @@ symlink
 .config/zsh-abbr
 .config/hadolint.yaml
 .config/mimeapps.list
+# not managed; keeps .chezmoiremove from deleting one here
 .profile
 .tool-versions
 .zprofile
